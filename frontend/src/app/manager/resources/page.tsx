@@ -213,14 +213,14 @@ export default function ManageEquipmentPage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search equipment..."
-              className="w-full rounded-xl border border-[#E5DDCE] bg-[#F7F1E7] py-3.5 pl-12 pr-4 text-sm outline-none focus:border-[#34483C]"
+              className="w-full rounded-xl border border-[#E5DDCE] text-black bg-[#F7F1E7] py-3.5 pl-12 pr-4 text-sm outline-none focus:border-[#34483C]"
             />
           </div>
 
           <select
             value={category}
             onChange={(event) => setCategory(event.target.value)}
-            className="rounded-xl border border-[#E5DDCE] bg-[#F7F1E7] px-4 py-3.5 text-sm outline-none focus:border-[#34483C] sm:w-64"
+            className="rounded-xl border border-[#E5DDCE] bg-[#F7F1E7] text-black px-4 py-3.5 text-sm outline-none focus:border-[#34483C] sm:w-64"
           >
             <option value="All">All Categories</option>
 
@@ -277,7 +277,7 @@ export default function ManageEquipmentPage() {
                     })
                   }
                   placeholder="Enter equipment name"
-                  className="w-full rounded-xl border border-[#E5DDCE] bg-[#F7F1E7] px-4 py-3.5 text-sm outline-none focus:border-[#34483C]"
+                  className="w-full rounded-xl border text-black border-[#E5DDCE] bg-[#F7F1E7] px-4 py-3.5 text-sm outline-none focus:border-[#34483C]"
                 />
               </div>
 
@@ -298,7 +298,7 @@ export default function ManageEquipmentPage() {
                       category: event.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-[#E5DDCE] bg-[#F7F1E7] px-4 py-3.5 text-sm outline-none focus:border-[#34483C]"
+                  className="w-full rounded-xl border border-[#E5DDCE] text-black bg-[#F7F1E7] px-4 py-3.5 text-sm outline-none focus:border-[#34483C]"
                 >
                   {categories.map((item) => (
                     <option key={item} value={item}>
@@ -328,7 +328,7 @@ export default function ManageEquipmentPage() {
                     })
                   }
                   placeholder="Describe the equipment..."
-                  className="w-full resize-none rounded-xl border border-[#E5DDCE] bg-[#F7F1E7] px-4 py-3.5 text-sm outline-none focus:border-[#34483C]"
+                  className="w-full resize-none rounded-xl border text-black border-[#E5DDCE] bg-[#F7F1E7] px-4 py-3.5 text-sm outline-none focus:border-[#34483C]"
                 />
               </div>
 
