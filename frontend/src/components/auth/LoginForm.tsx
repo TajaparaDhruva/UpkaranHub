@@ -46,12 +46,12 @@ export default function LoginForm() {
   const onSubmit = async (data: LoginFormData) => {
     console.log("Login form data:", data);
 
-    // Backend authentication will be connected later.
+
   };
 
   return (
     <div className="w-full max-w-md">
-      {/* Brand */}
+
       <Link
         href="/"
         className="mb-12 inline-flex items-center gap-2 text-[#34483C]"
@@ -60,7 +60,6 @@ export default function LoginForm() {
         <span className="text-xl font-semibold">UpkaranHub</span>
       </Link>
 
-      {/* Heading */}
       <div className="mb-9">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#87917A]">
           Welcome Back
@@ -75,9 +74,8 @@ export default function LoginForm() {
         </p>
       </div>
 
-      {/* Form */}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        {/* Email */}
+
         <div>
           <label
             htmlFor="email"
@@ -108,7 +106,6 @@ export default function LoginForm() {
           )}
         </div>
 
-        {/* Password */}
         <div>
           <div className="mb-2 flex items-center justify-between">
             <label
@@ -161,7 +158,6 @@ export default function LoginForm() {
           )}
         </div>
 
-        {/* Remember me */}
         <label className="flex cursor-pointer items-center gap-2 text-sm text-[#77766E]">
           <input
             type="checkbox"
@@ -170,7 +166,6 @@ export default function LoginForm() {
           Remember me
         </label>
 
-        {/* Submit */}
         <button
           type="submit"
           disabled={isSubmitting}
@@ -181,7 +176,6 @@ export default function LoginForm() {
         </button>
       </form>
 
-      {/* Signup link */}
       <p className="mt-8 text-center text-sm text-[#77766E]">
         Don't have an account?{" "}
         <Link
@@ -192,7 +186,6 @@ export default function LoginForm() {
         </Link>
       </p>
 
-      {/* Back to home */}
       <div className="mt-10 border-t border-[#E5DDCE] pt-6 text-center">
         <Link
           href="/"
