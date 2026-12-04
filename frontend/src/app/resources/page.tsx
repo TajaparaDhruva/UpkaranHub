@@ -24,11 +24,14 @@ export default function ResourcesPage() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
 
+  // Filter equipment
   const filteredEquipment = useMemo(() => {
     return equipmentList.filter((equipment) => {
+      const searchTerm = search.toLowerCase().trim();
+
       const matchesSearch =
-        equipment.name.toLowerCase().includes(search.toLowerCase()) ||
-        equipment.description.toLowerCase().includes(search.toLowerCase());
+        equipment.name.toLowerCase().includes(searchTerm) ||
+        equipment.description.toLowerCase().includes(searchTerm);
 
       const matchesCategory =
         category === "All" || equipment.category === category;
@@ -37,6 +40,7 @@ export default function ResourcesPage() {
     });
   }, [search, category]);
 
+  // Clear search and category filters
   const clearFilters = () => {
     setSearch("");
     setCategory("All");
@@ -55,10 +59,10 @@ export default function ResourcesPage() {
           description="Find and book the equipment you need for your projects."
         />
 
-        {/* Search and Filter */}
+        {/* Search and Category Filter */}
         <section className="mt-9 flex flex-col gap-4 rounded-2xl border border-[#E5DDCE] bg-white p-5 sm:flex-row">
 
-          {/* Reusable Search Input */}
+          {/* Search Input */}
           <div className="flex-1">
             <SearchInput
               value={search}
@@ -78,7 +82,7 @@ export default function ResourcesPage() {
             <select
               value={category}
               onChange={(event) => setCategory(event.target.value)}
-              className="w-full rounded-xl border border-[#E5DDCE] bg-[#F7F1E7] px-4 py-3.5 text-sm text-[#292D28] outline-none focus:border-[#34483C]"
+              className="w-full rounded-xl border border-[#E5DDCE] bg-[#F7F1E7] px-4 py-3.5 text-sm text-[#292D28] outline-none transition focus:border-[#34483C] focus:ring-2 focus:ring-[#34483C]/10"
             >
               {categories.map((item) => (
                 <option key={item} value={item}>
@@ -100,7 +104,7 @@ export default function ResourcesPage() {
           </p>
         </div>
 
-        {/* Equipment Cards or Empty State */}
+        {/* Equipment Cards */}
         {filteredEquipment.length > 0 ? (
           <section className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredEquipment.map((equipment) => (
@@ -111,6 +115,7 @@ export default function ResourcesPage() {
             ))}
           </section>
         ) : (
+          /* Empty State */
           <div className="mt-6">
             <EmptyState
               title="No equipment found"
@@ -119,7 +124,7 @@ export default function ResourcesPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="mt-2 text-sm font-semibold text-[#34483C] hover:underline"
+                  className="mt-2 text-sm font-semibold text-[#34483C] transition hover:underline"
                 >
                   Clear filters
                 </button>
