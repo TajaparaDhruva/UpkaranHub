@@ -1,13 +1,22 @@
+
 "use client";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import {
+  CalendarDays,
+  Package,
+  ArrowUpRight,
+  ClipboardList,
+} from "lucide-react";
+
 import DashboardNavbar from "@/components/layout/DashboardNavbar";
-import BookingStatus from "@/components/bookings/BookingStatus";
-import { bookingList } from "@/data/bookings";
-import {CalendarDays,Package,ArrowUpRight,ClipboardList,} from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import SearchInput from "@/components/common/SearchInput";
 import EmptyState from "@/components/common/EmptyState";
+import StatusBadge from "@/components/common/StatusBadge";
+
+import { bookingList } from "@/data/bookings";
 
 const filters = [
   "All",
@@ -26,6 +35,8 @@ export default function MyBookingsPage() {
   const [search, setSearch] = useState("");
 
   const filteredBookings = useMemo(() => {
+    const searchTerm = search.trim().toLowerCase();
+
     return bookingList.filter((booking) => {
       const matchesStatus =
         activeFilter === "All" ||
@@ -34,10 +45,8 @@ export default function MyBookingsPage() {
       const matchesSearch =
         booking.equipmentName
           .toLowerCase()
-          .includes(search.toLowerCase()) ||
-        booking.id
-          .toLowerCase()
-          .includes(search.toLowerCase());
+          .includes(searchTerm) ||
+        booking.id.toLowerCase().includes(searchTerm);
 
       return matchesStatus && matchesSearch;
     });
@@ -45,15 +54,19 @@ export default function MyBookingsPage() {
 
   const statusCounts: Record<BookingFilter, number> = {
     All: bookingList.length,
+
     Pending: bookingList.filter(
       (booking) => booking.status === "Pending"
     ).length,
+
     Approved: bookingList.filter(
       (booking) => booking.status === "Approved"
     ).length,
+
     Rejected: bookingList.filter(
       (booking) => booking.status === "Rejected"
     ).length,
+
     Completed: bookingList.filter(
       (booking) => booking.status === "Completed"
     ).length,
@@ -70,43 +83,51 @@ export default function MyBookingsPage() {
 
       <div className="mx-auto max-w-7xl px-6 py-10 sm:px-10 lg:py-14">
 
+        {/* Page Header */}
         <PageHeader
           eyebrow="Booking History"
           title="My Bookings"
           description="Track your equipment requests and manage your booking history."
         />
 
+        {/* Booking Statistics */}
         <section className="mt-9 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {filters.map((filter) => (
-            <button
-              key={filter}
-              type="button"
-              onClick={() => setActiveFilter(filter)}
-              className={`rounded-2xl border p-5 text-left transition ${
-                activeFilter === filter
-                  ? "border-[#34483C] bg-[#34483C] text-white"
-                  : "border-[#E5DDCE] bg-white text-[#292D28] hover:border-[#87917A]"
-              }`}
-            >
-              <p
-                className={`text-xs ${
-                  activeFilter === filter
-                    ? "text-[#D5DDD3]"
-                    : "text-[#77766E]"
+          {filters.map((filter) => {
+            const isActive = activeFilter === filter;
+
+            return (
+              <button
+                key={filter}
+                type="button"
+                onClick={() => setActiveFilter(filter)}
+                aria-pressed={isActive}
+                className={`rounded-2xl border p-5 text-left transition ${
+                  isActive
+                    ? "border-[#34483C] bg-[#34483C] text-white"
+                    : "border-[#E5DDCE] bg-white text-[#292D28] hover:border-[#87917A]"
                 }`}
               >
-                {filter === "All"
-                  ? "Total Bookings"
-                  : filter}
-              </p>
+                <p
+                  className={`text-xs ${
+                    isActive
+                      ? "text-[#D5DDD3]"
+                      : "text-[#77766E]"
+                  }`}
+                >
+                  {filter === "All"
+                    ? "Total Bookings"
+                    : filter}
+                </p>
 
-              <p className="mt-3 text-2xl font-semibold">
-                {statusCounts[filter]}
-              </p>
-            </button>
-          ))}
+                <p className="mt-3 text-2xl font-semibold">
+                  {statusCounts[filter]}
+                </p>
+              </button>
+            );
+          })}
         </section>
 
+        {/* Search */}
         <section className="mt-9">
           <div className="max-w-lg">
             <SearchInput
@@ -117,9 +138,10 @@ export default function MyBookingsPage() {
           </div>
         </section>
 
+        {/* Booking List */}
         <section className="mt-8">
 
-          <div className="mb-5 flex items-center justify-between">
+          <div className="mb-5 flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-[#292D28]">
               {activeFilter === "All"
                 ? "All Bookings"
@@ -133,11 +155,13 @@ export default function MyBookingsPage() {
 
           {filteredBookings.length > 0 ? (
             <div className="space-y-4">
+
               {filteredBookings.map((booking) => (
                 <article
                   key={booking.id}
                   className="rounded-2xl border border-[#E5DDCE] bg-white p-5 sm:p-6"
                 >
+                  {/* Equipment Information */}
                   <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
 
                     <div className="flex items-start gap-4">
@@ -161,7 +185,7 @@ export default function MyBookingsPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-4 sm:justify-end">
-                      <BookingStatus status={booking.status} />
+                      <StatusBadge status={booking.status} />
 
                       <Link
                         href={`/resources/${booking.equipmentId}`}
@@ -173,8 +197,10 @@ export default function MyBookingsPage() {
                     </div>
                   </div>
 
+                  {/* Booking Details */}
                   <div className="mt-6 grid grid-cols-1 gap-5 border-t border-[#E5DDCE] pt-5 sm:grid-cols-3">
 
+                    {/* Booking Date */}
                     <div className="flex items-start gap-3">
                       <CalendarDays
                         size={18}
@@ -192,6 +218,7 @@ export default function MyBookingsPage() {
                       </div>
                     </div>
 
+                    {/* Return Date */}
                     <div className="flex items-start gap-3">
                       <CalendarDays
                         size={18}
@@ -226,9 +253,11 @@ export default function MyBookingsPage() {
                         </p>
                       </div>
                     </div>
+
                   </div>
                 </article>
               ))}
+
             </div>
           ) : (
             <EmptyState
@@ -247,6 +276,7 @@ export default function MyBookingsPage() {
           )}
         </section>
 
+        {/* Browse Equipment */}
         <div className="mt-10 text-center">
           <Link
             href="/resources"
