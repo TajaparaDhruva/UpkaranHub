@@ -6,6 +6,9 @@ import DashboardNavbar from "@/components/layout/DashboardNavbar";
 import EquipmentCard from "@/components/equipment/EquipmentCard";
 import { equipmentList } from "@/data/equipment";
 import { Search, SlidersHorizontal } from "lucide-react";
+import SearchInput from "@/components/common/SearchInput";
+import PageHeader from "@/components/common/PageHeader";
+import EmptyState from "@/components/common/EmptyState";
 
 const categories = [
   "All",
