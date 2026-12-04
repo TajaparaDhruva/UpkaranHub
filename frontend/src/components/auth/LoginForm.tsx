@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,6 +15,8 @@ import {
   Mail,
   Lock,
 } from "lucide-react";
+
+import { useAuth } from "@/context/AuthContext";
 
 const loginSchema = z.object({
   email: z
@@ -31,6 +34,9 @@ type LoginFormData = z.infer<typeof loginSchema>;
 export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
 
+  const { login } = useAuth();
+  const router = useRouter();
+
   const {
     register,
     handleSubmit,
@@ -44,14 +50,19 @@ export default function LoginForm() {
   });
 
   const onSubmit = async (data: LoginFormData) => {
-    console.log("Login form data:", data);
+    const user = {
+      id: data.email,
+      name: data.email.split("@")[0],
+      email: data.email,
+      role: "student" as const,
+    };
 
-
+    login(user);
+    router.replace("/dashboard");
   };
 
   return (
     <div className="w-full max-w-md">
-
       <Link
         href="/"
         className="mb-12 inline-flex items-center gap-2 text-[#34483C]"
@@ -75,7 +86,7 @@ export default function LoginForm() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-
+        {/* Email */}
         <div>
           <label
             htmlFor="email"
@@ -106,6 +117,7 @@ export default function LoginForm() {
           )}
         </div>
 
+        {/* Password */}
         <div>
           <div className="mb-2 flex items-center justify-between">
             <label
@@ -158,6 +170,7 @@ export default function LoginForm() {
           )}
         </div>
 
+        {/* Remember Me */}
         <label className="flex cursor-pointer items-center gap-2 text-sm text-[#77766E]">
           <input
             type="checkbox"
@@ -166,6 +179,7 @@ export default function LoginForm() {
           Remember me
         </label>
 
+        {/* Submit */}
         <button
           type="submit"
           disabled={isSubmitting}

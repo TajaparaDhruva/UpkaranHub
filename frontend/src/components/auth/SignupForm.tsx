@@ -3,18 +3,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  Eye,
-  EyeOff,
-  ArrowRight,
-  Leaf,
-  User,
-  Mail,
-  Lock,
+import { Eye, EyeOff, ArrowRight, Leaf, User, Mail, Lock,
 } from "lucide-react";
+
+import { useAuth } from "@/context/AuthContext";
 
 const signupSchema = z
   .object({
@@ -44,6 +40,9 @@ export default function SignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+  const { login } = useAuth();
+  const router = useRouter();
+
   const {
     register,
     handleSubmit,
@@ -60,14 +59,24 @@ export default function SignupForm() {
   });
 
   const onSubmit = async (data: SignupFormData) => {
-    console.log("Signup form data:", data);
+    const user = {
+      id: crypto.randomUUID(),
+      name: data.name.trim(),
+      email: data.email.trim().toLowerCase(),
+      role: data.role,
+    };
 
-    // Backend registration will be connected later.
+    login(user);
+
+    if (user.role === "manager") {
+      router.replace("/manager/dashboard");
+    } else {
+      router.replace("/dashboard");
+    }
   };
 
   return (
     <div className="w-full max-w-md">
-      {/* Brand */}
       <Link
         href="/"
         className="mb-10 inline-flex items-center gap-2 text-[#34483C]"
@@ -76,7 +85,6 @@ export default function SignupForm() {
         <span className="text-xl font-semibold">UpkaranHub</span>
       </Link>
 
-      {/* Heading */}
       <div className="mb-8">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#87917A]">
           Get Started
@@ -92,7 +100,7 @@ export default function SignupForm() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-        {/* Full name */}
+
         <div>
           <label
             htmlFor="name"
@@ -123,7 +131,6 @@ export default function SignupForm() {
           )}
         </div>
 
-        {/* Email */}
         <div>
           <label
             htmlFor="email"
@@ -154,7 +161,6 @@ export default function SignupForm() {
           )}
         </div>
 
-        {/* Password */}
         <div>
           <label
             htmlFor="password"
@@ -194,7 +200,6 @@ export default function SignupForm() {
           )}
         </div>
 
-        {/* Confirm password */}
         <div>
           <label
             htmlFor="confirmPassword"
@@ -242,7 +247,6 @@ export default function SignupForm() {
           )}
         </div>
 
-        {/* Account role */}
         <div>
           <label
             htmlFor="role"
@@ -265,9 +269,13 @@ export default function SignupForm() {
               {errors.role.message}
             </p>
           )}
+
+          <p className="mt-2 text-xs text-[#87917A]">
+            Demo role selection only. Manager permissions must be assigned
+            and verified by the backend in production.
+          </p>
         </div>
 
-        {/* Submit */}
         <button
           type="submit"
           disabled={isSubmitting}
@@ -278,7 +286,6 @@ export default function SignupForm() {
         </button>
       </form>
 
-      {/* Login link */}
       <p className="mt-7 text-center text-sm text-[#77766E]">
         Already have an account?{" "}
         <Link
