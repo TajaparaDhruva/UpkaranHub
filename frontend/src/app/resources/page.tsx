@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo, useState } from "react";
@@ -6,7 +5,6 @@ import DashboardNavbar from "@/components/layout/DashboardNavbar";
 import EquipmentCard from "@/components/equipment/EquipmentCard";
 import { equipmentList } from "@/data/equipment";
 import { SlidersHorizontal } from "lucide-react";
-
 import SearchInput from "@/components/common/SearchInput";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
@@ -24,7 +22,6 @@ export default function ResourcesPage() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
 
-  // Filter equipment
   const filteredEquipment = useMemo(() => {
     return equipmentList.filter((equipment) => {
       const searchTerm = search.toLowerCase().trim();
@@ -40,7 +37,6 @@ export default function ResourcesPage() {
     });
   }, [search, category]);
 
-  // Clear search and category filters
   const clearFilters = () => {
     setSearch("");
     setCategory("All");
@@ -52,17 +48,15 @@ export default function ResourcesPage() {
 
       <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-10">
 
-        {/* Page Header */}
         <PageHeader
           eyebrow="Equipment Library"
           title="Browse Equipment"
           description="Find and book the equipment you need for your projects."
         />
 
-        {/* Search and Category Filter */}
         <section className="mt-9 flex flex-col gap-4 rounded-2xl border border-[#E5DDCE] bg-white p-5 sm:flex-row">
 
-          {/* Search Input */}
+
           <div className="flex-1">
             <SearchInput
               value={search}
@@ -72,7 +66,6 @@ export default function ResourcesPage() {
             />
           </div>
 
-          {/* Category Filter */}
           <div className="flex items-center gap-3 sm:w-64">
             <SlidersHorizontal
               size={19}
@@ -93,7 +86,6 @@ export default function ResourcesPage() {
           </div>
         </section>
 
-        {/* Results Heading */}
         <div className="mt-10 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-[#292D28]">
             Available Equipment
@@ -104,7 +96,6 @@ export default function ResourcesPage() {
           </p>
         </div>
 
-        {/* Equipment Cards */}
         {filteredEquipment.length > 0 ? (
           <section className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredEquipment.map((equipment) => (
@@ -115,7 +106,7 @@ export default function ResourcesPage() {
             ))}
           </section>
         ) : (
-          /* Empty State */
+
           <div className="mt-6">
             <EmptyState
               title="No equipment found"
