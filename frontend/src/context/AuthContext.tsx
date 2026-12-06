@@ -28,7 +28,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Restore demo user from localStorage
   useEffect(() => {
     try {
       const storedUser = localStorage.getItem(STORAGE_KEY);
@@ -43,7 +42,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
-  // Set current user
   const login = (userData: AuthUser) => {
     setUser(userData);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));

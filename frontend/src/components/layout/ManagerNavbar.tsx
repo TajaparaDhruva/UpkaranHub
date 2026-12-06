@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Leaf,
   LayoutDashboard,
@@ -11,6 +11,8 @@ import {
   UserRound,
   LogOut,
 } from "lucide-react";
+
+import { useAuth } from "@/context/AuthContext";
 
 const navLinks = [
   {
@@ -32,10 +34,18 @@ const navLinks = [
 
 export default function ManagerNavbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, logout } = useAuth();
+
+  const handleLogout = () => {
+    logout();
+    router.replace("/");
+  };
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#E5DDCE] bg-white">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 sm:px-10">
+
         {/* Brand */}
         <Link
           href="/manager/dashboard"
@@ -52,7 +62,7 @@ export default function ManagerNavbar() {
           </span>
         </Link>
 
-        {/* Desktop navigation */}
+        {/* Desktop Navigation */}
         <nav className="hidden items-center gap-7 lg:flex">
           {navLinks.map((link) => {
             const Icon = link.icon;
@@ -75,27 +85,38 @@ export default function ManagerNavbar() {
           })}
         </nav>
 
-        {/* Profile and logout */}
+        {/* User Profile and Logout */}
         <div className="flex items-center gap-3">
+          <div className="hidden text-right sm:block">
+            <p className="max-w-32 truncate text-sm font-semibold text-[#292D28]">
+              {user?.name || "Manager"}
+            </p>
+
+            <p className="text-xs capitalize text-[#87917A]">
+              {user?.role || "manager"}
+            </p>
+          </div>
+
           <Link
             href="/profile"
             aria-label="My profile"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EFE5D5] text-[#34483C]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EFE5D5] text-[#34483C] transition hover:bg-[#E5DDCE]"
           >
             <UserRound size={19} />
           </Link>
 
-          <Link
-            href="/login"
-            className="hidden items-center gap-2 text-sm font-medium text-[#77766E] hover:text-red-600 sm:flex"
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="hidden items-center gap-2 text-sm font-medium text-[#77766E] transition hover:text-red-600 sm:flex"
           >
             <LogOut size={17} />
             Logout
-          </Link>
+          </button>
         </div>
       </div>
 
-      {/* Mobile navigation */}
+      {/* Mobile Navigation */}
       <nav className="flex gap-6 overflow-x-auto border-t border-[#E5DDCE] px-6 py-3 lg:hidden">
         {navLinks.map((link) => {
           const Icon = link.icon;
@@ -106,7 +127,9 @@ export default function ManagerNavbar() {
               key={link.href}
               href={link.href}
               className={`flex shrink-0 items-center gap-2 text-xs font-medium ${
-                isActive ? "text-[#34483C]" : "text-[#77766E]"
+                isActive
+                  ? "text-[#34483C]"
+                  : "text-[#77766E]"
               }`}
             >
               <Icon size={16} />
@@ -114,6 +137,15 @@ export default function ManagerNavbar() {
             </Link>
           );
         })}
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex shrink-0 items-center gap-2 text-xs font-medium text-[#77766E]"
+        >
+          <LogOut size={16} />
+          Logout
+        </button>
       </nav>
     </header>
   );

@@ -7,14 +7,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  Eye,
-  EyeOff,
-  ArrowRight,
-  Leaf,
-  Mail,
-  Lock,
-} from "lucide-react";
+import {Eye,EyeOff,ArrowRight,Leaf,Mail,Lock,} from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
 
@@ -86,7 +79,7 @@ export default function LoginForm() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        {/* Email */}
+
         <div>
           <label
             htmlFor="email"
@@ -117,7 +110,6 @@ export default function LoginForm() {
           )}
         </div>
 
-        {/* Password */}
         <div>
           <div className="mb-2 flex items-center justify-between">
             <label
@@ -170,7 +162,6 @@ export default function LoginForm() {
           )}
         </div>
 
-        {/* Remember Me */}
         <label className="flex cursor-pointer items-center gap-2 text-sm text-[#77766E]">
           <input
             type="checkbox"
@@ -179,7 +170,6 @@ export default function LoginForm() {
           Remember me
         </label>
 
-        {/* Submit */}
         <button
           type="submit"
           disabled={isSubmitting}
