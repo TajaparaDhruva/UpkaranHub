@@ -7,7 +7,16 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, ArrowRight, Leaf, User, Mail, Lock,
+import {
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Leaf,
+  User,
+  Mail,
+  Lock,
+  Check,
+  X,
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -23,7 +32,10 @@ const signupSchema = z
 
     password: z
       .string()
-      .min(8, "Password must contain at least 8 characters"),
+      .min(8, "Password must contain at least 8 characters")
+      .regex(/[A-Z]/, "Password must contain an uppercase letter")
+      .regex(/[a-z]/, "Password must contain a lowercase letter")
+      .regex(/[0-9]/, "Password must contain a number"),
 
     confirmPassword: z.string().min(1, "Please confirm your password"),
 
@@ -46,6 +58,7 @@ export default function SignupForm() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
@@ -57,6 +70,47 @@ export default function SignupForm() {
       role: "student",
     },
   });
+
+  // Watch password while the user types
+  const password = watch("password", "");
+
+  // Password requirements
+  const requirements = [
+    {
+      label: "At least 8 characters",
+      valid: password.length >= 8,
+    },
+    {
+      label: "One uppercase letter (A-Z)",
+      valid: /[A-Z]/.test(password),
+    },
+    {
+      label: "One lowercase letter (a-z)",
+      valid: /[a-z]/.test(password),
+    },
+    {
+      label: "One number (0-9)",
+      valid: /[0-9]/.test(password),
+    },
+  ];
+
+  const strength = requirements.filter((item) => item.valid).length;
+
+  const strengthLabel =
+    password.length === 0
+      ? ""
+      : strength <= 2
+        ? "Weak"
+        : strength === 3
+          ? "Medium"
+          : "Strong";
+
+  const strengthColor =
+    strength <= 2
+      ? "bg-red-500"
+      : strength === 3
+        ? "bg-yellow-500"
+        : "bg-green-600";
 
   const onSubmit = async (data: SignupFormData) => {
     const user = {
@@ -77,6 +131,7 @@ export default function SignupForm() {
 
   return (
     <div className="w-full max-w-md">
+      {/* Logo */}
       <Link
         href="/"
         className="mb-10 inline-flex items-center gap-2 text-[#34483C]"
@@ -85,6 +140,7 @@ export default function SignupForm() {
         <span className="text-xl font-semibold">UpkaranHub</span>
       </Link>
 
+      {/* Heading */}
       <div className="mb-8">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#87917A]">
           Get Started
@@ -101,6 +157,7 @@ export default function SignupForm() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
 
+        {/* Full Name */}
         <div>
           <label
             htmlFor="name"
@@ -131,6 +188,7 @@ export default function SignupForm() {
           )}
         </div>
 
+        {/* Email */}
         <div>
           <label
             htmlFor="email"
@@ -161,6 +219,7 @@ export default function SignupForm() {
           )}
         </div>
 
+        {/* Password */}
         <div>
           <label
             htmlFor="password"
@@ -193,6 +252,68 @@ export default function SignupForm() {
             </button>
           </div>
 
+          {/* Password Strength */}
+          {password.length > 0 && (
+            <div className="mt-3 space-y-3">
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#77766E]">
+                  Password strength
+                </span>
+
+                <span
+                  className={`text-xs font-semibold ${
+                    strength <= 2
+                      ? "text-red-600"
+                      : strength === 3
+                        ? "text-yellow-600"
+                        : "text-green-700"
+                  }`}
+                >
+                  {strengthLabel}
+                </span>
+              </div>
+
+              {/* Strength Bars */}
+              <div className="flex gap-2">
+                {[1, 2, 3, 4].map((bar) => (
+                  <div
+                    key={bar}
+                    className={`h-1.5 flex-1 rounded-full transition ${
+                      strength >= bar ? strengthColor : "bg-[#E5DDCE]"
+                    }`}
+                  />
+                ))}
+              </div>
+
+              {/* Requirements */}
+              <div className="space-y-2">
+                {requirements.map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex items-center gap-2"
+                  >
+                    {item.valid ? (
+                      <Check size={14} className="text-green-600" />
+                    ) : (
+                      <X size={14} className="text-[#A49C90]" />
+                    )}
+
+                    <span
+                      className={`text-xs ${
+                        item.valid
+                          ? "text-green-700"
+                          : "text-[#77766E]"
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {errors.password && (
             <p className="mt-2 text-xs text-red-600">
               {errors.password.message}
@@ -200,6 +321,7 @@ export default function SignupForm() {
           )}
         </div>
 
+        {/* Confirm Password */}
         <div>
           <label
             htmlFor="confirmPassword"
