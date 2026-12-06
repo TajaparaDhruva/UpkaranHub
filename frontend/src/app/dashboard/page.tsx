@@ -1,4 +1,4 @@
-
+import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import Link from "next/link";
 import DashboardNavbar from "@/components/layout/DashboardNavbar";
 import {
@@ -60,11 +60,12 @@ const recentBookings = [
 
 export default function StudentDashboardPage() {
   return (
+    <ProtectedRoute allowedRole="student">
     <main className="min-h-screen bg-[#F7F1E7]">
       <DashboardNavbar />
 
       <div className="mx-auto max-w-7xl px-6 py-10 sm:px-10 lg:py-14">
-        {/* Welcome */}
+
         <section className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <div>
             <p className="text-sm font-medium text-[#87917A]">
@@ -89,7 +90,6 @@ export default function StudentDashboardPage() {
           </Link>
         </section>
 
-        {/* Statistics */}
         <section className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {stats.map((stat) => {
             const Icon = stat.icon;
@@ -121,7 +121,6 @@ export default function StudentDashboardPage() {
           })}
         </section>
 
-        {/* Recent bookings */}
         <section className="mt-12 rounded-2xl border border-[#E5DDCE] bg-white p-6 sm:p-8">
           <div className="mb-7 flex items-center justify-between gap-4">
             <div>
@@ -193,5 +192,6 @@ export default function StudentDashboardPage() {
         </section>
       </div>
     </main>
+    </ProtectedRoute>
   );
 }

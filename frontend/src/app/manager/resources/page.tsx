@@ -1,6 +1,6 @@
 
 "use client";
-
+import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { useMemo, useState } from "react";
 import ManagerNavbar from "@/components/layout/ManagerNavbar";
 import { equipmentList, type Equipment } from "@/data/equipment";
@@ -36,7 +36,6 @@ export default function ManageEquipmentPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState(emptyForm);
 
-  // Filter equipment
   const filteredEquipment = useMemo(() => {
     return equipment.filter((item) => {
       const matchesSearch = item.name
@@ -50,14 +49,12 @@ export default function ManageEquipmentPage() {
     });
   }, [equipment, search, category]);
 
-  // Open form for adding equipment
   const handleAdd = () => {
     setEditingId(null);
     setFormData(emptyForm);
     setShowForm(true);
   };
 
-  // Open form for editing equipment
   const handleEdit = (item: Equipment) => {
     setEditingId(item.id);
 
@@ -70,7 +67,6 @@ export default function ManageEquipmentPage() {
     setShowForm(true);
   };
 
-  // Save equipment
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -109,7 +105,6 @@ export default function ManageEquipmentPage() {
     setFormData(emptyForm);
   };
 
-  // Delete equipment
   const handleDelete = (id: string) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this equipment?"
@@ -122,7 +117,6 @@ export default function ManageEquipmentPage() {
     );
   };
 
-  // Change availability
   const handleAvailability = (id: string) => {
     setEquipment((previous) =>
       previous.map((item) =>
@@ -134,11 +128,12 @@ export default function ManageEquipmentPage() {
   };
 
   return (
+     <ProtectedRoute allowedRole="manager">
     <main className="min-h-screen bg-[#F7F1E7]">
       <ManagerNavbar />
 
       <div className="mx-auto max-w-7xl px-6 py-10 sm:px-10 lg:py-14">
-        {/* Heading */}
+
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#87917A]">
@@ -164,7 +159,6 @@ export default function ManageEquipmentPage() {
           </button>
         </div>
 
-        {/* Statistics */}
         <section className="mt-9 grid grid-cols-1 gap-5 sm:grid-cols-3">
           <div className="rounded-2xl border border-[#E5DDCE] bg-white p-5">
             <div className="flex items-center gap-3">
@@ -200,7 +194,6 @@ export default function ManageEquipmentPage() {
           </div>
         </section>
 
-        {/* Search and category filter */}
         <section className="mt-9 flex flex-col gap-4 rounded-2xl border border-[#E5DDCE] bg-white p-5 sm:flex-row">
           <div className="relative flex-1">
             <Search
@@ -232,7 +225,6 @@ export default function ManageEquipmentPage() {
           </select>
         </section>
 
-        {/* Add / Edit form */}
         {showForm && (
           <section className="mt-8 rounded-2xl border border-[#E5DDCE] bg-white p-6 sm:p-8">
             <div className="mb-6 flex items-center justify-between">
@@ -352,7 +344,6 @@ export default function ManageEquipmentPage() {
           </section>
         )}
 
-        {/* Equipment list */}
         <section className="mt-9">
           <div className="mb-5 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-[#292D28]">
@@ -452,5 +443,6 @@ export default function ManageEquipmentPage() {
         </section>
       </div>
     </main>
+    </ProtectedRoute>
   );
 }

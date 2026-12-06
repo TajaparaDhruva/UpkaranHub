@@ -1,6 +1,6 @@
 
 "use client";
-
+import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { useMemo, useState } from "react";
 import ManagerNavbar from "@/components/layout/ManagerNavbar";
 
@@ -123,6 +123,7 @@ export default function ManageBookingsPage() {
   };
 
   return (
+     <ProtectedRoute allowedRole="manager">
     <main className="min-h-screen bg-[#F7F1E7]">
       <ManagerNavbar />
 
@@ -355,5 +356,6 @@ export default function ManageBookingsPage() {
         </section>
       </div>
     </main>
+    </ProtectedRoute>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-
+import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { useMemo, useState } from "react";
 import DashboardNavbar from "@/components/layout/DashboardNavbar";
 import EquipmentCard from "@/components/equipment/EquipmentCard";
@@ -43,6 +43,7 @@ export default function ResourcesPage() {
   };
 
   return (
+    <ProtectedRoute allowedRole="student">
     <main className="min-h-screen bg-[#F7F1E7]">
       <DashboardNavbar />
 
@@ -125,5 +126,6 @@ export default function ResourcesPage() {
         )}
       </div>
     </main>
+    </ProtectedRoute>
   );
 }

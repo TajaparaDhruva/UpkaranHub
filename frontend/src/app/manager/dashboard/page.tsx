@@ -1,4 +1,4 @@
-
+import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import Link from "next/link";
 import ManagerNavbar from "@/components/layout/ManagerNavbar";
 import {
@@ -11,7 +11,7 @@ import {
   Plus,
 } from "lucide-react";
 
-const stats = [
+const stats = [ 
   {
     title: "Total Equipment",
     value: "48",
@@ -84,6 +84,7 @@ function getStatusStyle(status: string) {
 
 export default function ManagerDashboardPage() {
   return (
+     <ProtectedRoute allowedRole="manager">
     <main className="min-h-screen bg-[#F7F1E7]">
       <ManagerNavbar />
 
@@ -273,5 +274,6 @@ export default function ManagerDashboardPage() {
         </section>
       </div>
     </main>
+    </ProtectedRoute>
   );
 }
