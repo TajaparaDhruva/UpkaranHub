@@ -2,17 +2,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Package,
   CalendarDays,
   UserRound,
-  LogOut,
   Leaf,
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
+import LogoutButton from "@/components/layout/LogoutButton";
 
 const navLinks = [
   {
@@ -34,20 +34,17 @@ const navLinks = [
 
 export default function DashboardNavbar() {
   const pathname = usePathname();
-  const router = useRouter();
-  const { user, logout } = useAuth();
-
-  const handleLogout = () => {
-    logout();
-    router.replace("/");
-  };
+  const { user } = useAuth();
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#E5DDCE] bg-white">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 sm:px-10">
 
         {/* Logo */}
-        <Link href="/dashboard" className="flex shrink-0 items-center gap-2">
+        <Link
+          href="/dashboard"
+          className="flex shrink-0 items-center gap-2"
+        >
           <Leaf size={25} className="text-[#34483C]" />
 
           <span className="text-xl font-semibold tracking-tight text-[#292D28]">
@@ -78,18 +75,21 @@ export default function DashboardNavbar() {
           })}
         </nav>
 
-        {/* User Profile and Logout */}
+        {/* Profile and Logout */}
         <div className="flex items-center gap-3">
+
+          {/* User Information */}
           <div className="hidden text-right sm:block">
             <p className="max-w-32 truncate text-sm font-semibold text-[#292D28]">
               {user?.name || "Student"}
             </p>
 
             <p className="text-xs capitalize text-[#87917A]">
-              {user?.role || "Student"}
+              {user?.role || "student"}
             </p>
           </div>
 
+          {/* Profile */}
           <Link
             href="/profile"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EFE5D5] text-[#34483C] transition hover:bg-[#E5DDCE]"
@@ -98,14 +98,10 @@ export default function DashboardNavbar() {
             <UserRound size={19} />
           </Link>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="hidden items-center gap-2 text-sm font-medium text-[#77766E] transition hover:text-red-600 sm:flex"
-          >
-            <LogOut size={17} />
-            Logout
-          </button>
+          {/* Desktop Logout */}
+          <div className="hidden sm:block">
+            <LogoutButton />
+          </div>
         </div>
       </div>
 
@@ -131,14 +127,8 @@ export default function DashboardNavbar() {
           );
         })}
 
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="flex shrink-0 items-center gap-2 text-xs font-medium text-[#77766E]"
-        >
-          <LogOut size={16} />
-          Logout
-        </button>
+        {/* Mobile Logout */}
+        <LogoutButton />
       </nav>
     </header>
   );
