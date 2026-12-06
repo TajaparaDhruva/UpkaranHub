@@ -2,13 +2,13 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import LoadingSpinner from "@/components/common/LoadingSpinner";
 
 type ProtectedRouteProps = {
   children: ReactNode;
-  allowedRole: "student" | "manager";
+  allowedRole: "student" | "manager" | "both";
 };
 
 export default function ProtectedRoute({
@@ -17,7 +17,10 @@ export default function ProtectedRoute({
 }: ProtectedRouteProps) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
-  const pathname = usePathname();
+
+  const hasAccess =
+    allowedRole === "both" ||
+    user?.role === allowedRole;
 
   useEffect(() => {
     if (isLoading) return;
@@ -27,17 +30,16 @@ export default function ProtectedRoute({
       return;
     }
 
-    if (user.role !== allowedRole) {
-      const correctDashboard =
+    if (!hasAccess) {
+      router.replace(
         user.role === "manager"
           ? "/manager/dashboard"
-          : "/dashboard";
-
-      router.replace(correctDashboard);
+          : "/dashboard"
+      );
     }
-  }, [user, isLoading, allowedRole, router, pathname]);
+  }, [user, isLoading, hasAccess, router]);
 
-  if (isLoading || !user || user.role !== allowedRole) {
+  if (isLoading || !user || !hasAccess) {
     return (
       <LoadingSpinner
         fullScreen
