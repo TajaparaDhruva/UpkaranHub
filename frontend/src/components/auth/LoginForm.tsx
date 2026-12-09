@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -7,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {Eye,EyeOff,ArrowRight,Leaf,Mail,Lock,} from "lucide-react";
+import { Eye, EyeOff, ArrowRight, Leaf, Mail, Lock } from "lucide-react";
+import { toast } from "sonner";
 
 import { useAuth } from "@/context/AuthContext";
 
@@ -20,12 +20,15 @@ const loginSchema = z.object({
   password: z
     .string()
     .min(8, "Password must contain at least 8 characters"),
+
+  rememberMe: z.boolean().optional(),
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
 
 export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
+  const [serverError, setServerError] = useState("");
 
   const { login } = useAuth();
   const router = useRouter();
@@ -39,19 +42,48 @@ export default function LoginForm() {
     defaultValues: {
       email: "",
       password: "",
+      rememberMe: false,
     },
   });
 
   const onSubmit = async (data: LoginFormData) => {
-    const user = {
-      id: data.email,
-      name: data.email.split("@")[0],
-      email: data.email,
-      role: "student" as const,
-    };
+    setServerError("");
 
-    login(user);
-    router.replace("/dashboard");
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          email: data.email.trim().toLowerCase(),
+          password: data.password,
+          rememberMe: Boolean(data.rememberMe),
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result?.data?.user) {
+        const message = result?.message || "Invalid email or password.";
+        setServerError(message);
+        toast.error(message);
+        return;
+      }
+
+      const loggedInUser = result.data.user;
+      login(loggedInUser);
+      toast.success("Signed in successfully!");
+
+      if (loggedInUser.role === "manager") {
+        router.replace("/manager/dashboard");
+      } else {
+        router.replace("/dashboard");
+      }
+    } catch {
+      const message = "Unable to connect to the server. Please try again.";
+      setServerError(message);
+      toast.error(message);
+    }
   };
 
   return (
@@ -79,6 +111,11 @@ export default function LoginForm() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        {serverError && (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600">
+            {serverError}
+          </p>
+        )}
 
         <div>
           <label
@@ -165,6 +202,7 @@ export default function LoginForm() {
         <label className="flex cursor-pointer items-center gap-2 text-sm text-[#77766E]">
           <input
             type="checkbox"
+            {...register("rememberMe")}
             className="h-4 w-4 accent-[#34483C]"
           />
           Remember me
@@ -181,7 +219,7 @@ export default function LoginForm() {
       </form>
 
       <p className="mt-8 text-center text-sm text-[#77766E]">
-        Don't have an account?{" "}
+        Don&apos;t have an account?{" "}
         <Link
           href="/signup"
           className="font-semibold text-[#34483C] hover:underline"

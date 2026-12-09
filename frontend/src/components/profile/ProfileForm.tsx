@@ -1,8 +1,8 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import { UserRound, Mail, Phone, Building2, Save } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 
 export default function ProfileForm() {
@@ -12,33 +12,109 @@ export default function ProfileForm() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [department, setDepartment] = useState("");
+  const [isFetchingProfile, setIsFetchingProfile] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user) {
+    let cancelled = false;
+
+    async function loadProfile() {
+      if (!user) {
+        setIsFetchingProfile(false);
+        return;
+      }
+
       setName(user.name);
       setEmail(user.email);
+      setPhone(user.phone || "");
+      setDepartment(user.department || "");
+
+      try {
+        const response = await fetch("/api/users/profile", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
+
+        const result = await response.json();
+        if (!cancelled && response.ok && result?.data?.user) {
+          const profileUser = result.data.user;
+          setName(profileUser.name || "");
+          setEmail(profileUser.email || "");
+          setPhone(profileUser.phone || "");
+          setDepartment(profileUser.department || "");
+        }
+      } catch {
+        // Keep existing AuthContext values if network fails briefly.
+      } finally {
+        if (!cancelled) {
+          setIsFetchingProfile(false);
+        }
+      }
     }
+
+    void loadProfile();
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setError("");
+    setSaved(false);
 
-    if (!user || !name.trim()) return;
+    if (!user || !name.trim()) {
+      setError("Full name is required.");
+      return;
+    }
 
-    login({
-      ...user,
-      name: name.trim(),
-    });
+    setIsSaving(true);
 
-    setSaved(true);
+    try {
+      const response = await fetch("/api/users/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone.trim(),
+          department: department.trim(),
+        }),
+      });
 
-    setTimeout(() => {
-      setSaved(false);
-    }, 3000);
+      const result = await response.json();
+
+      if (!response.ok || !result?.data?.user) {
+        const message = result?.message || "Unable to update profile.";
+        setError(message);
+        toast.error(message);
+        return;
+      }
+
+      const updatedUser = result.data.user;
+      login(updatedUser);
+      setName(updatedUser.name);
+      setPhone(updatedUser.phone || "");
+      setDepartment(updatedUser.department || "");
+      setSaved(true);
+      toast.success("Profile updated successfully!");
+
+      setTimeout(() => {
+        setSaved(false);
+      }, 3000);
+    } catch {
+      const message = "Unable to connect to the server. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  if (isLoading) {
+  if (isLoading || isFetchingProfile) {
     return (
       <div className="rounded-2xl border border-[#E5DDCE] bg-white p-8 text-center text-[#77766E]">
         Loading profile...
@@ -165,13 +241,20 @@ export default function ProfileForm() {
           </div>
         </div>
 
+        {error && (
+          <p role="alert" className="text-sm font-medium text-red-600">
+            {error}
+          </p>
+        )}
+
         <div className="flex flex-wrap items-center gap-4 pt-3">
           <button
             type="submit"
-            className="flex items-center gap-2 rounded-xl bg-[#34483C] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#293B31]"
+            disabled={isSaving}
+            className="flex items-center gap-2 rounded-xl bg-[#34483C] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#293B30] disabled:cursor-not-allowed disabled:opacity-70"
           >
             <Save size={17} />
-            Save Changes
+            {isSaving ? "Saving..." : "Save Changes"}
           </button>
 
           {saved && (

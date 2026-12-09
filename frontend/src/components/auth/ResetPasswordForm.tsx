@@ -1,8 +1,8 @@
-
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   LockKeyhole,
   Eye,
@@ -10,8 +10,12 @@ import {
   CheckCircle2,
   ArrowLeft,
 } from "lucide-react";
+import { toast } from "sonner";
 
 export default function ResetPasswordForm() {
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token") || "";
+
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -20,10 +24,16 @@ export default function ResetPasswordForm() {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+
+    if (!token) {
+      setError("Reset token is missing or invalid. Please request a new reset link.");
+      return;
+    }
 
     if (password.length < 8) {
       setError("Password must contain at least 8 characters.");
@@ -32,6 +42,11 @@ export default function ResetPasswordForm() {
 
     if (!/[A-Z]/.test(password)) {
       setError("Password must contain at least one uppercase letter.");
+      return;
+    }
+
+    if (!/[a-z]/.test(password)) {
+      setError("Password must contain at least one lowercase letter.");
       return;
     }
 
@@ -45,9 +60,33 @@ export default function ResetPasswordForm() {
       return;
     }
 
-    // Temporary frontend-only simulation.
-    console.log("New password submitted.");
-    setSuccess(true);
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, password }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        const message = result?.message || "Unable to reset password.";
+        setError(message);
+        toast.error(message);
+        return;
+      }
+
+      toast.success("Password updated successfully!");
+      setSuccess(true);
+    } catch {
+      const message = "Unable to connect to the server. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   const inputClass =
@@ -65,7 +104,7 @@ export default function ResetPasswordForm() {
         </h1>
 
         <p className="mt-3 text-sm leading-6 text-[#87917A]">
-          Your new password has been accepted in this demo.
+          Your password has been updated successfully.
           You can now return to the login page.
         </p>
 
@@ -99,7 +138,7 @@ export default function ResetPasswordForm() {
         </h1>
 
         <p className="mt-3 text-sm leading-6 text-[#87917A]">
-          Choose a strong password that you haven't used before.
+          Choose a strong password that you haven&apos;t used before.
         </p>
       </div>
 
@@ -190,7 +229,7 @@ export default function ResetPasswordForm() {
           <p className="font-semibold">Password requirements</p>
           <ul className="mt-1 list-inside list-disc">
             <li>At least 8 characters</li>
-            <li>At least one uppercase letter</li>
+            <li>At least one uppercase and one lowercase letter</li>
             <li>At least one number</li>
           </ul>
         </div>
@@ -203,9 +242,10 @@ export default function ResetPasswordForm() {
 
         <button
           type="submit"
-          className="w-full rounded-xl bg-[#34483C] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#293A30]"
+          disabled={isSubmitting}
+          className="w-full rounded-xl bg-[#34483C] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#293A30] disabled:cursor-not-allowed disabled:opacity-70"
         >
-          Reset Password
+          {isSubmitting ? "Resetting..." : "Reset Password"}
         </button>
       </form>
     </div>

@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UpkaranHub Frontend & Backend
+
+Full-stack Next.js App Router application for **UpkaranHub – Equipment & Resource Booking System**.
 
 ## Getting Started
 
-First, run the development server:
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+2. Create `.env.local` from `.env.example` and fill in your MongoDB URI and JWT secret.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+3. (Optional) Seed default equipment items into MongoDB:
+   ```bash
+   MONGODB_URI="your_mongodb_uri" npm run seed
+   ```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+4. Run the development server:
+   ```bash
+   npm run dev
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open [http://localhost:3000](http://localhost:3000) to view the app.
 
-## Learn More
+## Backend Structure (`src/`)
 
-To learn more about Next.js, take a look at the following resources:
+- `src/app/api/` — Next.js App Router API Route Handlers (`auth/*`, `users/profile`, `resources/*`, `bookings/*`, `health`)
+- `src/lib/` — MongoDB connection (`mongodb.ts`), JWT/cookie auth helpers (`auth.ts`), API responses (`api-response.ts`), Zod/ObjectId validation (`validation.ts`), and email delivery (`email.ts`)
+- `src/models/` — Mongoose models (`User.ts`, `Resource.ts`, `Booking.ts`)
+- `src/services/` — Resource and booking business logic (`resource.service.ts`, `booking.service.ts`)
+- `src/validators/` — Zod schemas (`auth.ts`, `profile.ts`, `resource.ts`, `booking.ts`)
+- `src/types/` — Shared TypeScript types (`auth.ts`, `resource.ts`, `booking.ts`)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Environment Variables
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+See `.env.example` for all required and optional variables:
+- `MONGODB_URI`
+- `JWT_SECRET`
+- `APP_URL`
+- `EMAIL_PROVIDER_API_KEY` (optional, for password reset emails)
+- `EMAIL_FROM` (optional)
 
-## Deploy on Vercel
+## Scripts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `npm run dev` — Start Next.js dev server
+- `npm run build` — Build production bundle
+- `npm run start` — Start production server
+- `npm run lint` — Run ESLint
+- `npm run seed` — Seed sample equipment into MongoDB

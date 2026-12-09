@@ -1,16 +1,17 @@
-
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Mail, Send, CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
 
 export default function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!email.trim()) {
@@ -24,10 +25,34 @@ export default function ForgotPasswordForm() {
     }
 
     setError("");
+    setIsSubmitting(true);
 
-    // Temporary frontend-only simulation.
-    console.log("Password reset requested for:", email);
-    setSubmitted(true);
+    try {
+      const response = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        const message =
+          result?.message || "Unable to send password reset email.";
+        setError(message);
+        toast.error(message);
+        return;
+      }
+
+      toast.success("Password reset request submitted.");
+      setSubmitted(true);
+    } catch {
+      const message = "Unable to connect to the server. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -52,7 +77,7 @@ export default function ForgotPasswordForm() {
             </h1>
 
             <p className="mt-3 text-sm leading-6 text-[#87917A]">
-              Don't worry. Enter your registered email address and we'll
+              Don&apos;t worry. Enter your registered email address and we&apos;ll
               help you reset your password.
             </p>
           </div>
@@ -92,9 +117,10 @@ export default function ForgotPasswordForm() {
 
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#34483C] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#293A30]"
+              disabled={isSubmitting}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#34483C] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#293A30] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              Send Reset Link
+              {isSubmitting ? "Sending..." : "Send Reset Link"}
               <Send size={17} />
             </button>
           </form>
@@ -120,7 +146,7 @@ export default function ForgotPasswordForm() {
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-[#87917A]">
-            Your password reset request has been submitted for:
+            If an account exists, a password reset link has been sent to:
           </p>
 
           <p className="mt-2 break-all font-medium text-[#34483C]">
@@ -128,7 +154,7 @@ export default function ForgotPasswordForm() {
           </p>
 
           <p className="mt-4 text-xs leading-5 text-[#87917A]">
-            This is a frontend demonstration. No email has actually been sent.
+            Please check your inbox and follow the reset link within 30 minutes.
           </p>
 
           <Link

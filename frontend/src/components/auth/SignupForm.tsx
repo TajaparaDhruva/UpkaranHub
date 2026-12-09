@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -18,6 +17,7 @@ import {
   Check,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { useAuth } from "@/context/AuthContext";
 
@@ -51,6 +51,7 @@ type SignupFormData = z.infer<typeof signupSchema>;
 export default function SignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [serverError, setServerError] = useState("");
 
   const { login } = useAuth();
   const router = useRouter();
@@ -113,19 +114,43 @@ export default function SignupForm() {
         : "bg-green-600";
 
   const onSubmit = async (data: SignupFormData) => {
-    const user = {
-      id: crypto.randomUUID(),
-      name: data.name.trim(),
-      email: data.email.trim().toLowerCase(),
-      role: data.role,
-    };
+    setServerError("");
 
-    login(user);
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          name: data.name.trim(),
+          email: data.email.trim().toLowerCase(),
+          password: data.password,
+          role: data.role,
+        }),
+      });
 
-    if (user.role === "manager") {
-      router.replace("/manager/dashboard");
-    } else {
-      router.replace("/dashboard");
+      const result = await response.json();
+
+      if (!response.ok || !result?.data?.user) {
+        const message = result?.message || "Unable to create account.";
+        setServerError(message);
+        toast.error(message);
+        return;
+      }
+
+      const createdUser = result.data.user;
+      login(createdUser);
+      toast.success("Account created successfully!");
+
+      if (createdUser.role === "manager") {
+        router.replace("/manager/dashboard");
+      } else {
+        router.replace("/dashboard");
+      }
+    } catch {
+      const message = "Unable to connect to the server. Please try again.";
+      setServerError(message);
+      toast.error(message);
     }
   };
 
@@ -156,6 +181,11 @@ export default function SignupForm() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        {serverError && (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600">
+            {serverError}
+          </p>
+        )}
 
         {/* Full Name */}
         <div>
@@ -177,7 +207,7 @@ export default function SignupForm() {
               type="text"
               placeholder="Enter your full name"
               {...register("name")}
-              className="w-full rounded-xl border border-[#E5DDCE] bg-white py-3.5 pl-12 pr-4 text-sm outline-none transition focus:border-[#34483C]"
+              className="w-full rounded-xl border border-[#E5DDCE] bg-white py-3.5 pl-12 pr-4 text-sm text-[#292D28] outline-none transition focus:border-[#34483C]"
             />
           </div>
 
@@ -208,7 +238,7 @@ export default function SignupForm() {
               type="email"
               placeholder="you@example.com"
               {...register("email")}
-              className="w-full rounded-xl border border-[#E5DDCE] bg-white py-3.5 pl-12 pr-4 text-sm outline-none transition focus:border-[#34483C]"
+              className="w-full rounded-xl border border-[#E5DDCE] bg-white py-3.5 pl-12 pr-4 text-sm text-[#292D28] outline-none transition focus:border-[#34483C]"
             />
           </div>
 
@@ -239,7 +269,7 @@ export default function SignupForm() {
               type={showPassword ? "text" : "password"}
               placeholder="Create a password"
               {...register("password")}
-              className="w-full rounded-xl border border-[#E5DDCE] bg-white py-3.5 pl-12 pr-12 text-sm outline-none transition focus:border-[#34483C]"
+              className="w-full rounded-xl border border-[#E5DDCE] bg-white py-3.5 pl-12 pr-12 text-sm text-[#292D28] outline-none transition focus:border-[#34483C]"
             />
 
             <button
@@ -255,7 +285,6 @@ export default function SignupForm() {
           {/* Password Strength */}
           {password.length > 0 && (
             <div className="mt-3 space-y-3">
-
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[#77766E]">
                   Password strength
@@ -341,7 +370,7 @@ export default function SignupForm() {
               type={showConfirmPassword ? "text" : "password"}
               placeholder="Confirm your password"
               {...register("confirmPassword")}
-              className="w-full rounded-xl border border-[#E5DDCE] bg-white py-3.5 pl-12 pr-12 text-sm outline-none transition focus:border-[#34483C]"
+              className="w-full rounded-xl border border-[#E5DDCE] bg-white py-3.5 pl-12 pr-12 text-sm text-[#292D28] outline-none transition focus:border-[#34483C]"
             />
 
             <button
@@ -393,8 +422,7 @@ export default function SignupForm() {
           )}
 
           <p className="mt-2 text-xs text-[#87917A]">
-            Demo role selection only. Manager permissions must be assigned
-            and verified by the backend in production.
+            Choose whether you are registering as a student or manager.
           </p>
         </div>
 

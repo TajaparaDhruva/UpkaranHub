@@ -1,8 +1,8 @@
-
 "use client";
 
 import { useState } from "react";
 import { CalendarDays, Send } from "lucide-react";
+import { toast } from "sonner";
 
 type BookingFormProps = {
   equipmentId: string;
@@ -17,35 +17,68 @@ export default function BookingForm({
   const [returnDate, setReturnDate] = useState("");
   const [purpose, setPurpose] = useState("");
   const [message, setMessage] = useState("");
+  const [isError, setIsError] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setMessage("");
+    setIsError(false);
 
     if (!bookingDate || !returnDate || !purpose.trim()) {
+      setIsError(true);
       setMessage("Please fill in all the fields.");
       return;
     }
 
-    if (returnDate < bookingDate) {
-      setMessage("Return date cannot be before booking date.");
+    if (returnDate <= bookingDate) {
+      setIsError(true);
+      setMessage("Return date must be after booking date.");
       return;
     }
 
-    const bookingData = {
-      equipmentId,
-      equipmentName,
-      bookingDate,
-      returnDate,
-      purpose,
-    };
+    setIsSubmitting(true);
 
-    console.log("Booking request:", bookingData);
+    try {
+      const response = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          equipmentId,
+          bookingDate,
+          returnDate,
+          purpose: purpose.trim(),
+        }),
+      });
 
-    setMessage("Booking request submitted successfully!");
+      const result = await response.json();
 
-    setBookingDate("");
-    setReturnDate("");
-    setPurpose("");
+      if (!response.ok) {
+        const errorMsg =
+          result?.message || "Unable to submit booking request.";
+        setIsError(true);
+        setMessage(errorMsg);
+        toast.error(errorMsg);
+        return;
+      }
+
+      const successMsg = `Booking request for ${equipmentName} submitted successfully!`;
+      setIsError(false);
+      setMessage(successMsg);
+      toast.success(successMsg);
+
+      setBookingDate("");
+      setReturnDate("");
+      setPurpose("");
+    } catch {
+      const errorMsg = "Unable to connect to the server. Please try again.";
+      setIsError(true);
+      setMessage(errorMsg);
+      toast.error(errorMsg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -134,9 +167,7 @@ export default function BookingForm({
           <p
             role="status"
             className={`text-sm ${
-              message.includes("successfully")
-                ? "text-green-700"
-                : "text-red-600"
+              !isError ? "text-green-700" : "text-red-600"
             }`}
           >
             {message}
@@ -146,9 +177,10 @@ export default function BookingForm({
         {/* Submit */}
         <button
           type="submit"
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#34483C] py-4 text-sm font-semibold text-white transition hover:bg-[#293B30]"
+          disabled={isSubmitting}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#34483C] py-4 text-sm font-semibold text-white transition hover:bg-[#293B30] disabled:cursor-not-allowed disabled:opacity-70"
         >
-          Submit Booking Request
+          {isSubmitting ? "Submitting..." : "Submit Booking Request"}
           <Send size={16} />
         </button>
       </form>

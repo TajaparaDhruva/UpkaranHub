@@ -1,7 +1,8 @@
-
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowLeft, Package } from "lucide-react";
 import ResetPasswordForm from "@/components/auth/ResetPasswordForm";
+import LoadingSpinner from "@/components/common/LoadingSpinner";
 
 export default function ResetPasswordPage() {
   return (
@@ -19,7 +20,9 @@ export default function ResetPasswordPage() {
         </Link>
 
         <div className="flex flex-1 items-center justify-center py-12">
-          <ResetPasswordForm />
+          <Suspense fallback={<LoadingSpinner text="Loading reset form..." />}>
+            <ResetPasswordForm />
+          </Suspense>
         </div>
       </section>
 

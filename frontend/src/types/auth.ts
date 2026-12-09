@@ -1,4 +1,3 @@
-
 export type UserRole = "student" | "manager";
 
 export type AuthUser = {
@@ -6,6 +5,8 @@ export type AuthUser = {
   name: string;
   email: string;
   role: UserRole;
+  phone?: string;
+  department?: string;
 };
 
 export type AuthContextType = {
@@ -13,5 +14,6 @@ export type AuthContextType = {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (user: AuthUser) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
 };

@@ -1,11 +1,10 @@
-
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, XCircle } from "lucide-react";
-import type { Equipment } from "@/data/equipment";
+import type { Resource } from "@/types/resource";
 
 type EquipmentCardProps = {
-  equipment: Equipment;
+  equipment: Resource;
 };
 
 export default function EquipmentCard({

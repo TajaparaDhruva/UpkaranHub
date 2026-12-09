@@ -15,7 +15,10 @@ const footerLinks = {
   ],
 };
 
-export default function LandingFooter() {
+export default async function LandingFooter() {
+  "use cache";
+  const currentYear = new Date().getFullYear();
+
   return (
     <footer className="bg-[#34483C] px-6 pb-8 pt-16 text-white sm:px-10 lg:px-16">
       <div className="mx-auto max-w-7xl">
@@ -78,7 +81,7 @@ export default function LandingFooter() {
 
         <div className="flex flex-col gap-4 pt-7 text-xs text-[#C6D0C1] sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {new Date().getFullYear()} UpkaranHub. All rights reserved.
+            © {currentYear} UpkaranHub. All rights reserved.
           </p>
 
           <p>Designed for easier resource management.</p>

@@ -1,8 +1,8 @@
-
 "use client";
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
@@ -13,98 +13,88 @@ import type { AuthContextType, AuthUser } from "@/types/auth";
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const STORAGE_KEY = "upkaranhub_user";
-
-// Demo session duration: 7 days
-const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000;
-
-type StoredSession = {
-  user: AuthUser;
-  expiresAt: number;
-};
-
 type AuthProviderProps = {
   children: ReactNode;
 };
-
-function isValidUser(value: unknown): value is AuthUser {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const user = value as Record<string, unknown>;
-
-  return (
-    typeof user.id === "string" &&
-    typeof user.name === "string" &&
-    typeof user.email === "string" &&
-    (user.role === "student" || user.role === "manager")
-  );
-}
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Restore saved session
-  useEffect(() => {
+  const refreshUser = useCallback(async () => {
     try {
-      const storedData = localStorage.getItem(STORAGE_KEY);
+      const response = await fetch("/api/auth/me", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
 
-      if (!storedData) return;
-
-      const session: unknown = JSON.parse(storedData);
-
-      if (!session || typeof session !== "object") {
-        localStorage.removeItem(STORAGE_KEY);
+      if (!response.ok) {
+        setUser(null);
         return;
       }
 
-      const savedSession = session as Partial<StoredSession>;
-
-      if (
-        !isValidUser(savedSession.user) ||
-        typeof savedSession.expiresAt !== "number" ||
-        savedSession.expiresAt <= Date.now()
-      ) {
-        localStorage.removeItem(STORAGE_KEY);
-        return;
-      }
-
-      setUser(savedSession.user);
+      const result = await response.json();
+      setUser(result?.data?.user ?? null);
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      setUser(null);
     } finally {
       setIsLoading(false);
     }
   }, []);
 
-  // Login
-  const login = (userData: AuthUser) => {
-    const session: StoredSession = {
-      user: userData,
-      expiresAt: Date.now() + SESSION_DURATION,
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCurrentUser() {
+      try {
+        const response = await fetch("/api/auth/me", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
+
+        if (!cancelled) {
+          if (!response.ok) {
+            setUser(null);
+          } else {
+            const result = await response.json();
+            setUser(result?.data?.user ?? null);
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setUser(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadCurrentUser();
+    return () => {
+      cancelled = true;
     };
+  }, []);
 
+  const login = useCallback((userData: AuthUser) => {
     setUser(userData);
+  }, []);
 
+  const logout = useCallback(async () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-    } catch {
-      console.error("Unable to save the demo session.");
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch (error) {
+      console.error("Unable to log out:", error);
+    } finally {
+      setUser(null);
     }
-  };
-
-  // Logout
-  const logout = () => {
-    setUser(null);
-
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      console.error("Unable to clear the saved demo session.");
-    }
-  };
+  }, []);
 
   const value: AuthContextType = {
     user,
@@ -112,6 +102,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     isLoading,
     login,
     logout,
+    refreshUser,
   };
 
   return (
