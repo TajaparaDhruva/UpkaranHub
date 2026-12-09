@@ -19,12 +19,15 @@ export async function GET() {
       databaseStatus = "connected";
     } catch (error) {
       console.error("Health check Supabase connection error:", error);
+      const errObj = error as { code?: string; message?: string; status?: number };
       return NextResponse.json(
         {
           success: false,
           message: "UpkaranHub API is running, but Supabase connection failed.",
           project: "UpkaranHub",
           database: "disconnected",
+          errorCode: errObj?.code || undefined,
+          errorDetail: errObj?.message || "Connection failed",
           timestamp: new Date().toISOString(),
         },
         { status: 503 }

@@ -2,17 +2,23 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 let cachedClient: SupabaseClient | null = null;
 
+function cleanEnvValue(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const cleaned = value.trim().replace(/^["']|["']$/g, "").trim();
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
 export function getSupabaseUrl(): string | undefined {
   const raw =
-    process.env.SUPABASE_URL?.trim() ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+    cleanEnvValue(process.env.SUPABASE_URL) ||
+    cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
   if (!raw) return undefined;
   return raw.replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
 }
 
 export function getSupabaseServiceRoleKey(): string | undefined {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  return cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
 export function isSupabaseConfigured(): boolean {

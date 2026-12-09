@@ -95,3 +95,8 @@ create trigger trg_bookings_updated_at
 alter table public.users enable row level security;
 alter table public.resources enable row level security;
 alter table public.bookings enable row level security;
+
+-- Grant explicit permissions to service_role so Next.js server routes can access tables.
+grant usage on schema public to service_role;
+grant all privileges on table public.users, public.resources, public.bookings to service_role;
+grant all privileges on all sequences in schema public to service_role;
