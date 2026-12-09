@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import mongoose from "mongoose";
+import { createClient } from "@supabase/supabase-js";
 
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return;
@@ -22,10 +22,15 @@ function loadEnvFile(filePath) {
 loadEnvFile(path.resolve(process.cwd(), ".env.local"));
 loadEnvFile(path.resolve(process.cwd(), ".env"));
 
-const mongoUri = process.env.MONGODB_URI;
+const supabaseUrl =
+  process.env.SUPABASE_URL?.trim() ||
+  process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
-if (!mongoUri) {
-  console.error("Error: MONGODB_URI environment variable is required.");
+if (!supabaseUrl || !serviceRoleKey) {
+  console.error(
+    "Error: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY environment variables are required."
+  );
   process.exit(1);
 }
 
@@ -80,38 +85,35 @@ const defaultEquipment = [
   },
 ];
 
-const resourceSchema = new mongoose.Schema(
-  {
-    name: { type: String, required: true, trim: true },
-    category: { type: String, required: true },
-    description: { type: String, required: true, trim: true },
-    image: { type: String, default: "/images/equipment/macbook.jpg" },
-    location: { type: String, default: "" },
-    available: { type: Boolean, default: true },
-  },
-  { timestamps: true }
-);
-
-const Resource =
-  mongoose.models.Resource || mongoose.model("Resource", resourceSchema);
+const supabase = createClient(supabaseUrl, serviceRoleKey, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
 
 async function seed() {
-  try {
-    await mongoose.connect(mongoUri);
-    const existingCount = await Resource.countDocuments();
+  const { count, error: countError } = await supabase
+    .from("resources")
+    .select("id", { count: "exact", head: true });
 
-    if (existingCount > 0) {
-      console.log(
-        `Seed skipped: ${existingCount} resource(s) already exist in MongoDB.`
-      );
-      return;
-    }
-
-    await Resource.insertMany(defaultEquipment);
-    console.log(`Seeded ${defaultEquipment.length} default equipment items.`);
-  } finally {
-    await mongoose.disconnect();
+  if (countError) {
+    throw new Error(countError.message);
   }
+
+  if ((count ?? 0) > 0) {
+    console.log(
+      `Seed skipped: ${count} resource(s) already exist in Supabase.`
+    );
+    return;
+  }
+
+  const { error: insertError } = await supabase
+    .from("resources")
+    .insert(defaultEquipment);
+
+  if (insertError) {
+    throw new Error(insertError.message);
+  }
+
+  console.log(`Seeded ${defaultEquipment.length} default equipment items.`);
 }
 
 seed().catch((error) => {

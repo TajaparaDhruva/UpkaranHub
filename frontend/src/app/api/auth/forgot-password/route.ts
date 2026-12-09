@@ -1,9 +1,8 @@
 import crypto from "node:crypto";
-import { connectToDatabase } from "@/lib/mongodb";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { errorResponse, successResponse } from "@/lib/api-response";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { formatZodErrors } from "@/lib/validation";
-import { User } from "@/models/User";
 import { forgotPasswordSchema } from "@/validators/auth";
 
 export async function POST(request: Request) {
@@ -27,9 +26,17 @@ export async function POST(request: Request) {
     }
 
     const { email } = parsed.data;
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
 
-    const user = await User.findOne({ email });
+    const { data: user, error: lookupError } = await supabase
+      .from("users")
+      .select("id, name, email")
+      .eq("email", email)
+      .maybeSingle();
+
+    if (lookupError) {
+      throw new Error(lookupError.message);
+    }
 
     if (user) {
       const rawToken = crypto.randomBytes(32).toString("hex");
@@ -37,10 +44,19 @@ export async function POST(request: Request) {
         .createHash("sha256")
         .update(rawToken)
         .digest("hex");
+      const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
 
-      user.resetPasswordTokenHash = tokenHash;
-      user.resetPasswordExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
-      await user.save();
+      const { error: updateError } = await supabase
+        .from("users")
+        .update({
+          reset_password_token_hash: tokenHash,
+          reset_password_expires_at: expiresAt,
+        })
+        .eq("id", user.id);
+
+      if (updateError) {
+        throw new Error(updateError.message);
+      }
 
       const appUrl =
         process.env.APP_URL?.replace(/\/$/, "") || "http://localhost:3000";

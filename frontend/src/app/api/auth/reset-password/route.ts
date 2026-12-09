@@ -1,9 +1,8 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { connectToDatabase } from "@/lib/mongodb";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { errorResponse, successResponse } from "@/lib/api-response";
 import { formatZodErrors } from "@/lib/validation";
-import { User } from "@/models/User";
 import { resetPasswordSchema } from "@/validators/auth";
 
 export async function POST(request: Request) {
@@ -25,12 +24,18 @@ export async function POST(request: Request) {
       .update(token)
       .digest("hex");
 
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
 
-    const user = await User.findOne({
-      resetPasswordTokenHash: tokenHash,
-      resetPasswordExpiresAt: { $gt: new Date() },
-    }).select("+resetPasswordTokenHash +resetPasswordExpiresAt");
+    const { data: user, error: lookupError } = await supabase
+      .from("users")
+      .select("id")
+      .eq("reset_password_token_hash", tokenHash)
+      .gt("reset_password_expires_at", new Date().toISOString())
+      .maybeSingle();
+
+    if (lookupError) {
+      throw new Error(lookupError.message);
+    }
 
     if (!user) {
       return errorResponse(
@@ -39,10 +44,20 @@ export async function POST(request: Request) {
       );
     }
 
-    user.password = await bcrypt.hash(password, 12);
-    user.resetPasswordTokenHash = null;
-    user.resetPasswordExpiresAt = null;
-    await user.save();
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    const { error: updateError } = await supabase
+      .from("users")
+      .update({
+        password: hashedPassword,
+        reset_password_token_hash: null,
+        reset_password_expires_at: null,
+      })
+      .eq("id", user.id);
+
+    if (updateError) {
+      throw new Error(updateError.message);
+    }
 
     return successResponse(
       { reset: true },

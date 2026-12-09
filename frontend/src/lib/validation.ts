@@ -1,8 +1,10 @@
-import mongoose from "mongoose";
 import type { ZodError } from "zod";
 
-export function isValidObjectId(id: string): boolean {
-  return mongoose.Types.ObjectId.isValid(id);
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(id: string): boolean {
+  return UUID_REGEX.test(id);
 }
 
 export function formatZodErrors(error: ZodError): {

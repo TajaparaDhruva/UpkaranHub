@@ -1,25 +1,46 @@
-import mongoose from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
-import { isValidObjectId } from "@/lib/validation";
-import { Booking, type IBooking } from "@/models/Booking";
-import { Resource } from "@/models/Resource";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import { isValidUuid } from "@/lib/validation";
 import type { AuthUser } from "@/types/auth";
 import type { Booking as BookingDTO, BookingStatus } from "@/types/booking";
+import type { BookingRow } from "@/types/database";
 
-type PopulatedUser = {
-  _id: mongoose.Types.ObjectId;
-  name: string;
-  email: string;
-};
-
-type PopulatedResource = {
-  _id: mongoose.Types.ObjectId;
+type JoinedResource = {
+  id: string;
   name: string;
   category: string;
 };
 
-function formatDateOnly(date: Date): string {
-  return date.toISOString().slice(0, 10);
+type JoinedStudent = {
+  id: string;
+  name: string;
+  email: string;
+};
+
+type BookingWithRelations = BookingRow & {
+  resource?: JoinedResource | JoinedResource[] | null;
+  student?: JoinedStudent | JoinedStudent[] | null;
+};
+
+const BOOKING_SELECT = `
+  id,
+  user_id,
+  resource_id,
+  booking_date,
+  return_date,
+  purpose,
+  status,
+  manager_response,
+  reviewed_by,
+  reviewed_at,
+  created_at,
+  updated_at,
+  resource:resources!bookings_resource_id_fkey(id, name, category),
+  student:users!bookings_user_id_fkey(id, name, email)
+`;
+
+function unwrapRelation<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
 }
 
 function parseDateOnly(dateString: string): Date | null {
@@ -30,45 +51,25 @@ function parseDateOnly(dateString: string): Date | null {
   return parsed;
 }
 
-export function serializeBooking(booking: IBooking): BookingDTO {
-  const populatedResource = booking.resource as unknown as
-    | PopulatedResource
-    | mongoose.Types.ObjectId;
-  const populatedUser = booking.user as unknown as
-    | PopulatedUser
-    | mongoose.Types.ObjectId;
-
-  const isResourcePopulated =
-    populatedResource &&
-    typeof populatedResource === "object" &&
-    "name" in populatedResource;
-
-  const isUserPopulated =
-    populatedUser &&
-    typeof populatedUser === "object" &&
-    "name" in populatedUser;
+export function serializeBooking(booking: BookingWithRelations): BookingDTO {
+  const resource = unwrapRelation(booking.resource);
+  const student = unwrapRelation(booking.student);
 
   return {
-    id: booking._id.toString(),
-    equipmentId: isResourcePopulated
-      ? populatedResource._id.toString()
-      : booking.resource.toString(),
-    equipmentName: isResourcePopulated
-      ? populatedResource.name
-      : "Unknown Equipment",
-    category: isResourcePopulated ? populatedResource.category : "General",
-    bookingDate: formatDateOnly(booking.bookingDate),
-    returnDate: formatDateOnly(booking.returnDate),
+    id: booking.id,
+    equipmentId: resource?.id || booking.resource_id,
+    equipmentName: resource?.name || "Unknown Equipment",
+    category: resource?.category || "General",
+    bookingDate: String(booking.booking_date).slice(0, 10),
+    returnDate: String(booking.return_date).slice(0, 10),
     status: booking.status,
     purpose: booking.purpose,
-    managerResponse: booking.managerResponse || "",
-    studentId: isUserPopulated
-      ? populatedUser._id.toString()
-      : booking.user.toString(),
-    studentName: isUserPopulated ? populatedUser.name : undefined,
-    studentEmail: isUserPopulated ? populatedUser.email : undefined,
-    createdAt: booking.createdAt?.toISOString(),
-    updatedAt: booking.updatedAt?.toISOString(),
+    managerResponse: booking.manager_response || "",
+    studentId: student?.id || booking.user_id,
+    studentName: student?.name,
+    studentEmail: student?.email,
+    createdAt: booking.created_at,
+    updatedAt: booking.updated_at,
   };
 }
 
@@ -81,56 +82,34 @@ export class ServiceError extends Error {
   }
 }
 
-async function runWithOptionalTransaction<T>(
-  work: (session: mongoose.ClientSession | null) => Promise<T>
-): Promise<T> {
-  const session = await mongoose.startSession();
-  try {
-    let result: T | undefined;
-    await session.withTransaction(async () => {
-      result = await work(session);
-    });
-    return result as T;
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : String(error);
-    const isUnsupportedTransaction =
-      message.includes("Transaction numbers are only allowed on a replica set") ||
-      message.includes("does not support transactions");
-
-    if (isUnsupportedTransaction) {
-      return work(null);
-    }
-
-    throw error;
-  } finally {
-    await session.endSession();
-  }
-}
-
 export async function listBookings(params: {
   actor: AuthUser;
   status?: string | null;
   search?: string | null;
 }): Promise<BookingDTO[]> {
-  await connectToDatabase();
+  const supabase = getSupabaseAdmin();
 
-  const query: Record<string, unknown> = {};
+  let query = supabase
+    .from("bookings")
+    .select(BOOKING_SELECT)
+    .order("created_at", { ascending: false });
 
   if (params.actor.role === "student") {
-    query.user = new mongoose.Types.ObjectId(params.actor.id);
+    query = query.eq("user_id", params.actor.id);
   }
 
   if (params.status && params.status !== "All") {
-    query.status = params.status;
+    query = query.eq("status", params.status);
   }
 
-  const bookings = await Booking.find(query)
-    .populate("resource", "name category")
-    .populate("user", "name email")
-    .sort({ createdAt: -1 });
+  const { data, error } = await query;
+  if (error) {
+    throw new Error(`Failed to fetch bookings: ${error.message}`);
+  }
 
-  let serialized = bookings.map(serializeBooking);
+  let serialized = ((data || []) as BookingWithRelations[]).map(
+    serializeBooking
+  );
 
   const searchTerm = params.search?.trim().toLowerCase();
   if (searchTerm) {
@@ -151,21 +130,26 @@ export async function getBookingByIdForActor(
   bookingId: string,
   actor: AuthUser
 ): Promise<BookingDTO> {
-  if (!isValidObjectId(bookingId)) {
+  if (!isValidUuid(bookingId)) {
     throw new ServiceError("Invalid booking ID.", 400);
   }
 
-  await connectToDatabase();
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(BOOKING_SELECT)
+    .eq("id", bookingId)
+    .maybeSingle();
 
-  const booking = await Booking.findById(bookingId)
-    .populate("resource", "name category")
-    .populate("user", "name email");
+  if (error) {
+    throw new Error(`Failed to load booking: ${error.message}`);
+  }
 
-  if (!booking) {
+  if (!data) {
     throw new ServiceError("Booking not found.", 404);
   }
 
-  const serialized = serializeBooking(booking);
+  const serialized = serializeBooking(data as BookingWithRelations);
 
   if (actor.role === "student" && serialized.studentId !== actor.id) {
     throw new ServiceError(
@@ -184,7 +168,7 @@ export async function createBooking(input: {
   returnDate: string;
   purpose: string;
 }): Promise<BookingDTO> {
-  if (!isValidObjectId(input.equipmentId)) {
+  if (!isValidUuid(input.equipmentId)) {
     throw new ServiceError("Invalid equipment ID.", 400);
   }
 
@@ -202,66 +186,69 @@ export async function createBooking(input: {
     );
   }
 
-  await connectToDatabase();
+  const supabase = getSupabaseAdmin();
 
-  return runWithOptionalTransaction(async (session) => {
-    const resourceQuery = Resource.findById(input.equipmentId);
-    if (session) resourceQuery.session(session);
-    const resource = await resourceQuery;
+  const { data: resource, error: resourceError } = await supabase
+    .from("resources")
+    .select("id, available")
+    .eq("id", input.equipmentId)
+    .maybeSingle();
 
-    if (!resource) {
-      throw new ServiceError("Equipment not found.", 404);
-    }
+  if (resourceError) {
+    throw new Error(`Failed to check equipment: ${resourceError.message}`);
+  }
 
-    if (!resource.available) {
-      throw new ServiceError(
-        "This equipment is currently unavailable for booking.",
-        400
-      );
-    }
+  if (!resource) {
+    throw new ServiceError("Equipment not found.", 404);
+  }
 
-    const conflictQuery = Booking.findOne({
-      resource: resource._id,
-      status: { $in: ["Pending", "Approved"] },
-      bookingDate: { $lt: endDate },
-      returnDate: { $gt: startDate },
-    });
-    if (session) conflictQuery.session(session);
-    const conflict = await conflictQuery;
-
-    if (conflict) {
-      throw new ServiceError(
-        "This equipment already has an active or pending booking for the selected dates.",
-        409
-      );
-    }
-
-    const [created] = await Booking.create(
-      [
-        {
-          user: new mongoose.Types.ObjectId(input.userId),
-          resource: resource._id,
-          bookingDate: startDate,
-          returnDate: endDate,
-          purpose: input.purpose.trim(),
-          status: "Pending",
-        },
-      ],
-      session ? { session } : undefined
+  if (!resource.available) {
+    throw new ServiceError(
+      "This equipment is currently unavailable for booking.",
+      400
     );
+  }
 
-    const populatedQuery = Booking.findById(created._id)
-      .populate("resource", "name category")
-      .populate("user", "name email");
-    if (session) populatedQuery.session(session);
-    const populated = await populatedQuery;
+  const { data: conflicts, error: conflictError } = await supabase
+    .from("bookings")
+    .select("id")
+    .eq("resource_id", resource.id)
+    .in("status", ["Pending", "Approved"])
+    .lt("booking_date", input.returnDate)
+    .gt("return_date", input.bookingDate)
+    .limit(1);
 
-    if (!populated) {
-      throw new ServiceError("Failed to load created booking.", 500);
-    }
+  if (conflictError) {
+    throw new Error(`Failed to check booking conflicts: ${conflictError.message}`);
+  }
 
-    return serializeBooking(populated);
-  });
+  if (conflicts && conflicts.length > 0) {
+    throw new ServiceError(
+      "This equipment already has an active or pending booking for the selected dates.",
+      409
+    );
+  }
+
+  const { data: created, error: createError } = await supabase
+    .from("bookings")
+    .insert({
+      user_id: input.userId,
+      resource_id: resource.id,
+      booking_date: input.bookingDate,
+      return_date: input.returnDate,
+      purpose: input.purpose.trim(),
+      status: "Pending",
+    })
+    .select(BOOKING_SELECT)
+    .single();
+
+  if (createError || !created) {
+    throw new Error(
+      `Failed to create booking: ${createError?.message || "Unknown error"}`
+    );
+  }
+
+  return serializeBooking(created as BookingWithRelations);
 }
 
 const MANAGER_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
@@ -280,93 +267,106 @@ export async function updateBookingStatus(input: {
   nextStatus: BookingStatus;
   managerResponse?: string;
 }): Promise<BookingDTO> {
-  if (!isValidObjectId(input.bookingId)) {
+  if (!isValidUuid(input.bookingId)) {
     throw new ServiceError("Invalid booking ID.", 400);
   }
 
-  await connectToDatabase();
+  const supabase = getSupabaseAdmin();
 
-  return runWithOptionalTransaction(async (session) => {
-    const bookingQuery = Booking.findById(input.bookingId);
-    if (session) bookingQuery.session(session);
-    const booking = await bookingQuery;
+  const { data: existing, error: fetchError } = await supabase
+    .from("bookings")
+    .select("*")
+    .eq("id", input.bookingId)
+    .maybeSingle();
 
-    if (!booking) {
-      throw new ServiceError("Booking not found.", 404);
+  if (fetchError) {
+    throw new Error(`Failed to fetch booking: ${fetchError.message}`);
+  }
+
+  if (!existing) {
+    throw new ServiceError("Booking not found.", 404);
+  }
+
+  const booking = existing as BookingRow;
+  const updates: Record<string, unknown> = {};
+
+  if (input.actor.role === "student") {
+    if (booking.user_id !== input.actor.id) {
+      throw new ServiceError(
+        "You cannot modify another student's booking.",
+        403
+      );
     }
 
-    if (input.actor.role === "student") {
-      if (booking.user.toString() !== input.actor.id) {
-        throw new ServiceError(
-          "You cannot modify another student's booking.",
-          403
-        );
-      }
-
-      if (input.nextStatus !== "Cancelled") {
-        throw new ServiceError(
-          "Students can only cancel their own bookings.",
-          403
-        );
-      }
-
-      if (!STUDENT_CANCELLABLE_STATUSES.includes(booking.status)) {
-        throw new ServiceError(
-          `Cannot cancel a booking with status "${booking.status}".`,
-          400
-        );
-      }
-
-      booking.status = "Cancelled";
-      await booking.save(session ? { session } : undefined);
-    } else {
-      const allowedNext = MANAGER_TRANSITIONS[booking.status] || [];
-      if (!allowedNext.includes(input.nextStatus)) {
-        throw new ServiceError(
-          `Cannot change booking status from "${booking.status}" to "${input.nextStatus}".`,
-          400
-        );
-      }
-
-      if (input.nextStatus === "Approved") {
-        const conflictQuery = Booking.findOne({
-          _id: { $ne: booking._id },
-          resource: booking.resource,
-          status: "Approved",
-          bookingDate: { $lt: booking.returnDate },
-          returnDate: { $gt: booking.bookingDate },
-        });
-        if (session) conflictQuery.session(session);
-        const conflict = await conflictQuery;
-
-        if (conflict) {
-          throw new ServiceError(
-            "Cannot approve this booking because another approved booking overlaps these dates.",
-            409
-          );
-        }
-      }
-
-      booking.status = input.nextStatus;
-      if (input.managerResponse !== undefined) {
-        booking.managerResponse = input.managerResponse.trim();
-      }
-      booking.reviewedBy = new mongoose.Types.ObjectId(input.actor.id);
-      booking.reviewedAt = new Date();
-
-      await booking.save(session ? { session } : undefined);
+    if (input.nextStatus !== "Cancelled") {
+      throw new ServiceError(
+        "Students can only cancel their own bookings.",
+        403
+      );
     }
 
-    const populatedQuery = Booking.findById(booking._id)
-      .populate("resource", "name category")
-      .populate("user", "name email");
-    if (session) populatedQuery.session(session);
-    const populated = await populatedQuery;
-
-    if (!populated) {
-      throw new ServiceError("Failed to load updated booking.", 500);
+    if (!STUDENT_CANCELLABLE_STATUSES.includes(booking.status)) {
+      throw new ServiceError(
+        `Cannot cancel a booking with status "${booking.status}".`,
+        400
+      );
     }
 
-    return serializeBooking(populated);
-  });
+    updates.status = "Cancelled";
+  } else {
+    const allowedNext = MANAGER_TRANSITIONS[booking.status] || [];
+    if (!allowedNext.includes(input.nextStatus)) {
+      throw new ServiceError(
+        `Cannot change booking status from "${booking.status}" to "${input.nextStatus}".`,
+        400
+      );
+    }
+
+    if (input.nextStatus === "Approved") {
+      const { data: conflicts, error: conflictError } = await supabase
+        .from("bookings")
+        .select("id")
+        .neq("id", booking.id)
+        .eq("resource_id", booking.resource_id)
+        .eq("status", "Approved")
+        .lt("booking_date", booking.return_date)
+        .gt("return_date", booking.booking_date)
+        .limit(1);
+
+      if (conflictError) {
+        throw new Error(
+          `Failed to check overlapping bookings: ${conflictError.message}`
+        );
+      }
+
+      if (conflicts && conflicts.length > 0) {
+        throw new ServiceError(
+          "Cannot approve this booking because another approved booking overlaps these dates.",
+          409
+        );
+      }
+    }
+
+    updates.status = input.nextStatus;
+    if (input.managerResponse !== undefined) {
+      updates.manager_response = input.managerResponse.trim();
+    }
+    updates.reviewed_by = input.actor.id;
+    updates.reviewed_at = new Date().toISOString();
+  }
+
+  const { data: updated, error: updateError } = await supabase
+    .from("bookings")
+    .update(updates)
+    .eq("id", booking.id)
+    .select(BOOKING_SELECT)
+    .single();
+
+  if (updateError || !updated) {
+    throw new Error(
+      `Failed to update booking: ${updateError?.message || "Unknown error"}`
+    );
+  }
+
+  return serializeBooking(updated as BookingWithRelations);
 }

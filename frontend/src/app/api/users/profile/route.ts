@@ -1,8 +1,8 @@
-import { connectToDatabase } from "@/lib/mongodb";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { errorResponse, successResponse } from "@/lib/api-response";
 import { requireAuth, serializeUser } from "@/lib/auth";
 import { formatZodErrors } from "@/lib/validation";
-import { User } from "@/models/User";
+import type { PublicUserRow } from "@/types/database";
 import { updateProfileSchema } from "@/validators/profile";
 
 export async function GET() {
@@ -32,28 +32,30 @@ async function handleProfileUpdate(request: Request) {
       return errorResponse(message, 400, fieldErrors);
     }
 
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
 
     // Only allow updating name, phone, and department; never allow role changes.
-    const updatedUser = await User.findByIdAndUpdate(
-      auth.user.id,
-      {
+    const { data: updatedUser, error } = await supabase
+      .from("users")
+      .update({
         name: parsed.data.name,
         phone: parsed.data.phone ?? "",
         department: parsed.data.department ?? "",
-      },
-      {
-        returnDocument: "after",
-        runValidators: true,
-      }
-    );
+      })
+      .eq("id", auth.user.id)
+      .select("id, name, email, role, phone, department, created_at, updated_at")
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(error.message);
+    }
 
     if (!updatedUser) {
       return errorResponse("User profile not found.", 404);
     }
 
     return successResponse(
-      { user: serializeUser(updatedUser) },
+      { user: serializeUser(updatedUser as PublicUserRow) },
       "Profile updated successfully.",
       200
     );

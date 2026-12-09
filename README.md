@@ -1,6 +1,6 @@
 # UpkaranHub – Equipment & Resource Booking System
 
-UpkaranHub is a full-stack campus equipment and resource booking application built with Next.js App Router, TypeScript, Tailwind CSS, MongoDB, and Mongoose.
+UpkaranHub is a full-stack campus equipment and resource booking application built with Next.js App Router, TypeScript, Tailwind CSS, and Supabase (PostgreSQL).
 
 ## Architecture
 
@@ -8,30 +8,29 @@ The application runs as a unified Next.js App Router project inside `frontend/`:
 
 - **Frontend (`src/app/`, `src/components/`, `src/context/`)**: Student and Manager portals with cookie-based session restoration via `/api/auth/me`.
 - **API Route Handlers (`src/app/api/`)**: RESTful endpoints using Next.js App Router Route Handlers.
-- **Database & Models (`src/lib/mongodb.ts`, `src/models/`)**: Mongoose schemas for `User`, `Resource`, and `Booking`.
+- **Database (`supabase/schema.sql`, `src/lib/supabase.ts`)**: Supabase PostgreSQL tables (`users`, `resources`, `bookings`) accessed server-side using `@supabase/supabase-js`.
 - **Services (`src/services/`)**: Business logic for resource management and booking validation, conflict detection, and status transitions.
 - **Validation (`src/validators/`)**: Request schema validation with Zod.
 - **Authentication & Authorization (`src/lib/auth.ts`)**: `bcryptjs` password hashing, JWT tokens stored in HTTP-only cookies, and server-side role guards (`student` | `manager`).
 
 ## Setup Instructions
 
-1. Navigate to the `frontend` directory:
+1. Create a Supabase project at [supabase.com](https://supabase.com).
+2. Open the **SQL Editor** in your Supabase dashboard and run the schema in `frontend/supabase/schema.sql`.
+3. Navigate to the `frontend` directory and install dependencies:
    ```bash
    cd frontend
-   ```
-2. Install dependencies:
-   ```bash
    npm install
    ```
-3. Copy `.env.example` to `.env.local` and configure your environment variables:
+4. Copy `.env.example` to `.env.local` and fill in your Supabase credentials (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from **Project Settings → API**) and `JWT_SECRET`:
    ```bash
    cp .env.example .env.local
    ```
-4. Seed default equipment (optional, requires `MONGODB_URI`):
+5. Seed default equipment (optional):
    ```bash
    npm run seed
    ```
-5. Start the development server:
+6. Start the development server:
    ```bash
    npm run dev
    ```
@@ -42,16 +41,17 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 See `frontend/.env.example`:
 
-- `MONGODB_URI` — MongoDB connection string (required).
+- `SUPABASE_URL` — Supabase project URL (required; `NEXT_PUBLIC_SUPABASE_URL` is also supported as a fallback).
+- `SUPABASE_SERVICE_ROLE_KEY` — Supabase `service_role` key used strictly on the server (required).
 - `JWT_SECRET` — Secret key for signing JWT session cookies (required).
-- `APP_URL` — Base URL of the application, used to build password reset links (e.g. `http://localhost:3000`).
+- `APP_URL` — Base URL of the application, used to build password reset links (e.g. `http://localhost:3000` or your Vercel URL).
 - `EMAIL_PROVIDER_API_KEY` — Resend API key for sending password reset emails (optional; password reset email delivery returns HTTP 503 if unconfigured).
 - `EMAIL_FROM` — Sender email address used by the email provider (optional).
 
 ## API Endpoints
 
 ### Health
-- `GET /api/health` — Check API and MongoDB connection status.
+- `GET /api/health` — Check API and Supabase database connection status.
 
 ### Authentication
 - `POST /api/auth/register` — Register a student or manager account.
@@ -87,4 +87,4 @@ Run inside `frontend/`:
 - `npm run start` — Start production server
 - `npm run lint` — Run ESLint
 - `npx tsc --noEmit` — Run TypeScript type checks
-- `npm run seed` — Seed initial equipment data into MongoDB
+- `npm run seed` — Seed initial equipment data into Supabase

@@ -2,10 +2,10 @@ import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 
-import { connectToDatabase } from "@/lib/mongodb";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { errorResponse } from "@/lib/api-response";
-import { User, type IUser } from "@/models/User";
 import type { AuthUser, UserRole } from "@/types/auth";
+import type { PublicUserRow } from "@/types/database";
 
 export const AUTH_COOKIE_NAME = "upkaranhub_token";
 
@@ -22,9 +22,9 @@ function getJwtSecret(): string {
   return secret;
 }
 
-export function serializeUser(user: IUser): AuthUser {
+export function serializeUser(user: PublicUserRow): AuthUser {
   return {
-    id: user._id.toString(),
+    id: user.id,
     name: user.name,
     email: user.email,
     role: user.role,
@@ -101,14 +101,18 @@ export async function getCurrentAuthUser(): Promise<AuthUser | null> {
     return null;
   }
 
-  await connectToDatabase();
-  const user = await User.findById(payload.userId);
+  const supabase = getSupabaseAdmin();
+  const { data: user, error } = await supabase
+    .from("users")
+    .select("id, name, email, role, phone, department, created_at, updated_at")
+    .eq("id", payload.userId)
+    .maybeSingle();
 
-  if (!user) {
+  if (error || !user) {
     return null;
   }
 
-  return serializeUser(user);
+  return serializeUser(user as PublicUserRow);
 }
 
 type AuthCheckResult =
@@ -135,8 +139,20 @@ export async function requireAuth(): Promise<AuthCheckResult> {
   }
 
   try {
-    await connectToDatabase();
-    const user = await User.findById(payload.userId);
+    const supabase = getSupabaseAdmin();
+    const { data: user, error } = await supabase
+      .from("users")
+      .select("id, name, email, role, phone, department, created_at, updated_at")
+      .eq("id", payload.userId)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Authentication lookup failed:", error);
+      return {
+        user: null,
+        error: errorResponse("Unable to verify session.", 500),
+      };
+    }
 
     if (!user) {
       return {
@@ -145,7 +161,7 @@ export async function requireAuth(): Promise<AuthCheckResult> {
       };
     }
 
-    return { user: serializeUser(user), error: null };
+    return { user: serializeUser(user as PublicUserRow), error: null };
   } catch (error) {
     console.error("Authentication check failed:", error);
     return {

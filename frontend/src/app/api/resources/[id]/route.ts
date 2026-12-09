@@ -1,9 +1,8 @@
 import type { NextRequest } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { errorResponse, successResponse } from "@/lib/api-response";
 import { requireAuth, requireRole } from "@/lib/auth";
-import { formatZodErrors, isValidObjectId } from "@/lib/validation";
-import { Booking } from "@/models/Booking";
+import { formatZodErrors, isValidUuid } from "@/lib/validation";
 import {
   deleteResource,
   getResourceById,
@@ -26,7 +25,7 @@ export async function GET(
 
   try {
     const { id } = await context.params;
-    if (!isValidObjectId(id)) {
+    if (!isValidUuid(id)) {
       return errorResponse("Invalid equipment ID.", 400);
     }
 
@@ -53,7 +52,7 @@ async function handleUpdate(
 
   try {
     const { id } = await context.params;
-    if (!isValidObjectId(id)) {
+    if (!isValidUuid(id)) {
       return errorResponse("Invalid equipment ID.", 400);
     }
 
@@ -109,17 +108,23 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
-    if (!isValidObjectId(id)) {
+    if (!isValidUuid(id)) {
       return errorResponse("Invalid equipment ID.", 400);
     }
 
-    await connectToDatabase();
-    const activeBooking = await Booking.findOne({
-      resource: id,
-      status: { $in: ["Pending", "Approved"] },
-    });
+    const supabase = getSupabaseAdmin();
+    const { data: activeBookings, error: bookingCheckError } = await supabase
+      .from("bookings")
+      .select("id")
+      .eq("resource_id", id)
+      .in("status", ["Pending", "Approved"])
+      .limit(1);
 
-    if (activeBooking) {
+    if (bookingCheckError) {
+      throw new Error(bookingCheckError.message);
+    }
+
+    if (activeBookings && activeBookings.length > 0) {
       return errorResponse(
         "Cannot delete equipment with pending or approved bookings.",
         409

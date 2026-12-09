@@ -1,9 +1,9 @@
 import bcrypt from "bcryptjs";
-import { connectToDatabase } from "@/lib/mongodb";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { errorResponse, successResponse } from "@/lib/api-response";
 import { serializeUser, setAuthCookie, signAuthToken } from "@/lib/auth";
 import { formatZodErrors } from "@/lib/validation";
-import { User } from "@/models/User";
+import type { PublicUserRow } from "@/types/database";
 import { registerSchema } from "@/validators/auth";
 
 export async function POST(request: Request) {
@@ -21,9 +21,18 @@ export async function POST(request: Request) {
 
     const { name, email, password, role } = parsed.data;
 
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
 
-    const existingUser = await User.findOne({ email });
+    const { data: existingUser, error: lookupError } = await supabase
+      .from("users")
+      .select("id")
+      .eq("email", email)
+      .maybeSingle();
+
+    if (lookupError) {
+      throw new Error(lookupError.message);
+    }
+
     if (existingUser) {
       return errorResponse(
         "An account with this email already exists.",
@@ -34,14 +43,33 @@ export async function POST(request: Request) {
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    const createdUser = await User.create({
-      name,
-      email,
-      password: hashedPassword,
-      role,
-    });
+    const { data: createdUser, error: createError } = await supabase
+      .from("users")
+      .insert({
+        name,
+        email,
+        password: hashedPassword,
+        role,
+      })
+      .select("id, name, email, role, phone, department, created_at, updated_at")
+      .single();
 
-    const authUser = serializeUser(createdUser);
+    if (createError) {
+      if (createError.code === "23505") {
+        return errorResponse(
+          "An account with this email already exists.",
+          409,
+          { email: ["An account with this email already exists."] }
+        );
+      }
+      throw new Error(createError.message);
+    }
+
+    if (!createdUser) {
+      throw new Error("User record was not returned after creation.");
+    }
+
+    const authUser = serializeUser(createdUser as PublicUserRow);
     const token = signAuthToken({
       userId: authUser.id,
       role: authUser.role,

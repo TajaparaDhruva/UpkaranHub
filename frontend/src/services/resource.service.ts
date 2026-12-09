@@ -1,6 +1,6 @@
-import { connectToDatabase } from "@/lib/mongodb";
-import { isValidObjectId } from "@/lib/validation";
-import { Resource, type IResource } from "@/models/Resource";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import { isValidUuid } from "@/lib/validation";
+import type { ResourceRow } from "@/types/database";
 import type { Resource as ResourceDTO } from "@/types/resource";
 
 const CATEGORY_IMAGES: Record<string, string> = {
@@ -15,17 +15,17 @@ export function getDefaultImageForCategory(category: string): string {
   return CATEGORY_IMAGES[category] || "/images/equipment/macbook.jpg";
 }
 
-export function serializeResource(resource: IResource): ResourceDTO {
+export function serializeResource(resource: ResourceRow): ResourceDTO {
   return {
-    id: resource._id.toString(),
+    id: resource.id,
     name: resource.name,
     category: resource.category,
     description: resource.description,
     image: resource.image || getDefaultImageForCategory(resource.category),
     location: resource.location || "",
     available: Boolean(resource.available),
-    createdAt: resource.createdAt?.toISOString(),
-    updatedAt: resource.updatedAt?.toISOString(),
+    createdAt: resource.created_at,
+    updatedAt: resource.updated_at,
   };
 }
 
@@ -38,46 +38,64 @@ export type ListResourcesFilter = {
 export async function listResources(
   filters: ListResourcesFilter = {}
 ): Promise<ResourceDTO[]> {
-  await connectToDatabase();
+  const supabase = getSupabaseAdmin();
 
-  const query: Record<string, unknown> = {};
+  let query = supabase
+    .from("resources")
+    .select("*")
+    .order("created_at", { ascending: false });
 
   if (filters.category && filters.category !== "All") {
-    query.category = filters.category;
+    query = query.eq("category", filters.category);
   }
 
   if (filters.available === "true") {
-    query.available = true;
+    query = query.eq("available", true);
   } else if (filters.available === "false") {
-    query.available = false;
+    query = query.eq("available", false);
   }
 
-  const search = filters.search?.trim();
+  const { data, error } = await query;
+  if (error) {
+    throw new Error(`Failed to fetch resources: ${error.message}`);
+  }
+
+  let serialized = ((data || []) as ResourceRow[]).map(serializeResource);
+
+  const search = filters.search?.trim().toLowerCase();
   if (search) {
-    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const regex = new RegExp(escaped, "i");
-    query.$or = [
-      { name: regex },
-      { description: regex },
-      { category: regex },
-      { location: regex },
-    ];
+    serialized = serialized.filter((item) => {
+      return (
+        item.name.toLowerCase().includes(search) ||
+        item.description.toLowerCase().includes(search) ||
+        item.category.toLowerCase().includes(search) ||
+        (item.location?.toLowerCase().includes(search) ?? false)
+      );
+    });
   }
 
-  const resources = await Resource.find(query).sort({ createdAt: -1 });
-  return resources.map(serializeResource);
+  return serialized;
 }
 
 export async function getResourceById(
   id: string
 ): Promise<ResourceDTO | null> {
-  if (!isValidObjectId(id)) {
+  if (!isValidUuid(id)) {
     return null;
   }
 
-  await connectToDatabase();
-  const resource = await Resource.findById(id);
-  return resource ? serializeResource(resource) : null;
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("resources")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to fetch resource: ${error.message}`);
+  }
+
+  return data ? serializeResource(data as ResourceRow) : null;
 }
 
 export async function createResource(input: {
@@ -88,23 +106,31 @@ export async function createResource(input: {
   location?: string;
   available?: boolean;
 }): Promise<ResourceDTO> {
-  await connectToDatabase();
+  const supabase = getSupabaseAdmin();
 
   const image =
     input.image && input.image.trim().length > 0
       ? input.image.trim()
       : getDefaultImageForCategory(input.category);
 
-  const resource = await Resource.create({
-    name: input.name.trim(),
-    category: input.category,
-    description: input.description.trim(),
-    image,
-    location: input.location?.trim() || "",
-    available: input.available ?? true,
-  });
+  const { data, error } = await supabase
+    .from("resources")
+    .insert({
+      name: input.name.trim(),
+      category: input.category,
+      description: input.description.trim(),
+      image,
+      location: input.location?.trim() || "",
+      available: input.available ?? true,
+    })
+    .select("*")
+    .single();
 
-  return serializeResource(resource);
+  if (error || !data) {
+    throw new Error(`Failed to create resource: ${error?.message || "Unknown error"}`);
+  }
+
+  return serializeResource(data as ResourceRow);
 }
 
 export async function updateResource(
@@ -118,11 +144,11 @@ export async function updateResource(
     available?: boolean;
   }
 ): Promise<ResourceDTO | null> {
-  if (!isValidObjectId(id)) {
+  if (!isValidUuid(id)) {
     return null;
   }
 
-  await connectToDatabase();
+  const supabase = getSupabaseAdmin();
 
   const updates: Record<string, unknown> = {};
   if (input.name !== undefined) updates.name = input.name.trim();
@@ -134,20 +160,36 @@ export async function updateResource(
   if (input.location !== undefined) updates.location = input.location.trim();
   if (input.available !== undefined) updates.available = input.available;
 
-  const updated = await Resource.findByIdAndUpdate(id, updates, {
-    returnDocument: "after",
-    runValidators: true,
-  });
+  const { data, error } = await supabase
+    .from("resources")
+    .update(updates)
+    .eq("id", id)
+    .select("*")
+    .maybeSingle();
 
-  return updated ? serializeResource(updated) : null;
+  if (error) {
+    throw new Error(`Failed to update resource: ${error.message}`);
+  }
+
+  return data ? serializeResource(data as ResourceRow) : null;
 }
 
 export async function deleteResource(id: string): Promise<boolean> {
-  if (!isValidObjectId(id)) {
+  if (!isValidUuid(id)) {
     return false;
   }
 
-  await connectToDatabase();
-  const deleted = await Resource.findByIdAndDelete(id);
-  return Boolean(deleted);
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("resources")
+    .delete()
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to delete resource: ${error.message}`);
+  }
+
+  return Boolean(data);
 }

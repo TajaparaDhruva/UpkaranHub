@@ -1,9 +1,9 @@
 import bcrypt from "bcryptjs";
-import { connectToDatabase } from "@/lib/mongodb";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { errorResponse, successResponse } from "@/lib/api-response";
 import { serializeUser, setAuthCookie, signAuthToken } from "@/lib/auth";
 import { formatZodErrors } from "@/lib/validation";
-import { User } from "@/models/User";
+import type { UserRow } from "@/types/database";
 import { loginSchema } from "@/validators/auth";
 
 export async function POST(request: Request) {
@@ -21,19 +21,31 @@ export async function POST(request: Request) {
 
     const { email, password, rememberMe } = parsed.data;
 
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
 
-    const user = await User.findOne({ email }).select("+password");
-    if (!user || !user.password) {
+    const { data: user, error: lookupError } = await supabase
+      .from("users")
+      .select(
+        "id, name, email, password, role, phone, department, created_at, updated_at"
+      )
+      .eq("email", email)
+      .maybeSingle();
+
+    if (lookupError) {
+      throw new Error(lookupError.message);
+    }
+
+    const typedUser = user as UserRow | null;
+    if (!typedUser || !typedUser.password) {
       return errorResponse("Invalid email or password.", 401);
     }
 
-    const passwordMatches = await bcrypt.compare(password, user.password);
+    const passwordMatches = await bcrypt.compare(password, typedUser.password);
     if (!passwordMatches) {
       return errorResponse("Invalid email or password.", 401);
     }
 
-    const authUser = serializeUser(user);
+    const authUser = serializeUser(typedUser);
     const token = signAuthToken(
       { userId: authUser.id, role: authUser.role },
       Boolean(rememberMe)

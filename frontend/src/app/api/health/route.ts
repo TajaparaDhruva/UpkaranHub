@@ -1,24 +1,28 @@
-import mongoose from "mongoose";
 import { connection, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 
 export async function GET() {
   await connection();
   let databaseStatus = "not_configured";
 
-  if (process.env.MONGODB_URI) {
+  if (isSupabaseConfigured()) {
     try {
-      await connectToDatabase();
-      if (mongoose.connection.db) {
-        await mongoose.connection.db.admin().ping();
+      const supabase = getSupabaseAdmin();
+      const { error } = await supabase
+        .from("resources")
+        .select("id", { count: "exact", head: true });
+
+      if (error) {
+        throw error;
       }
+
       databaseStatus = "connected";
     } catch (error) {
-      console.error("Health check database connection error:", error);
+      console.error("Health check Supabase connection error:", error);
       return NextResponse.json(
         {
           success: false,
-          message: "UpkaranHub API is running, but database connection failed.",
+          message: "UpkaranHub API is running, but Supabase connection failed.",
           project: "UpkaranHub",
           database: "disconnected",
           timestamp: new Date().toISOString(),
