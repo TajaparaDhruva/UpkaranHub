@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     await connectToDatabase();
 
     const user = await User.findOne({ email }).select("+password");
-    if (!user) {
+    if (!user || !user.password) {
       return errorResponse("Invalid email or password.", 401);
     }
 
